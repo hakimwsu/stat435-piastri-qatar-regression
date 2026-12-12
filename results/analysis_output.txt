@@ -1,0 +1,99 @@
+[1] 3
+[[1]]
+[1] 2023
+
+[[2]]
+[1] 2024
+
+[[3]]
+[1] 2025
+
+[1] "OpenF1 public historical API"
+[1] "Positive measured duration, complete sectors agreeing within 0.02s, non-start/non-pit lap, not deleted, no overlap with recorded yellow/red/safety-car intervals plus 1s boundary buffer, all matched weather samples dry, known slick compound. OpenF1 has no FastF1 accuracy/generated flag, so these source checks differ from the Vegas archive."
+[1] "Qatar Grand Prix"
+qatar_2023_eligible
+FALSE  TRUE 
+   15    42 
+[1] 42  6
+   LapNumber LapTime TyreLife Compound Stint InitialEligible
+5          5  90.471       11   MEDIUM     1            TRUE
+6          6  89.328       12   MEDIUM     1            TRUE
+7          7  89.556       13   MEDIUM     1            TRUE
+8          8  89.847       14   MEDIUM     1            TRUE
+9          9  89.550       15   MEDIUM     1            TRUE
+10        10  89.522       16   MEDIUM     1            TRUE
+
+  HARD MEDIUM 
+    13     29 
+[1] 79  7
+
+2023 2024 
+  42   37 
+
+Call:
+lm(formula = LapTime ~ LapNumber + TyreLife + Hard, data = qatar_train)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-1.9556 -0.8254 -0.2189  0.8603  2.5982 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept) 89.44124    0.41573 215.141  < 2e-16 ***
+LapNumber   -0.05271    0.01529  -3.447 0.000934 ***
+TyreLife    -0.09274    0.02016  -4.600 1.68e-05 ***
+Hard        -1.15121    0.53731  -2.143 0.035396 *  
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.161 on 75 degrees of freedom
+Multiple R-squared:  0.6225,	Adjusted R-squared:  0.6074 
+F-statistic: 41.23 on 3 and 75 DF,  p-value: 7.532e-16
+
+   Observed   Fitted Residual
+5    90.471 88.15753 2.313474
+6    89.328 88.01207 1.315925
+7    89.556 87.86662 1.689377
+8    89.847 87.72117 2.125829
+9    89.550 87.57572 1.974281
+10   89.522 87.43027 2.091733
+[1] 1.131442
+      2023       2024 
+ 0.7310791 -0.8298736 
+
+2023_1 2024_1 2023_2 2023_3 2023_4 2024_4 
+     7     23      8     14     13     14 
+[1] 6
+[1] 79  3
+[1] 79
+fold_id
+ 1  2  3  4  5  6 
+ 7 23  8 14 13 14 
+[1] 0.7742637
+[1] 1.758342
+          Model  CV_RMSE   CV_MAE
+1 Mean baseline 2.097093 1.665816
+2           OLS 1.953219 1.685602
+3         Ridge 1.758342 1.484043
+         Term         OLS Ridge_manual Ridge_glmnet
+1 (Intercept) 89.44124426  88.15298307  88.15298349
+2   LapNumber -0.05270889  -0.03271262  -0.03271264
+3    TyreLife -0.09274303  -0.05036233  -0.05036232
+4        Hard -1.15121326  -0.92198086  -0.92198049
+[1] 4.20628e-07
+
+2025 
+  47 
+
+  HARD MEDIUM 
+    13     34 
+          Model     RMSE      MAE
+1 Mean baseline 1.656481 1.377297
+2           OLS 1.766276 1.606117
+3         Ridge 1.559279 1.440516
+  Direction Singular_value Fraction_retained
+1         1      12.134277         0.7065037
+2         2       8.863407         0.5622398
+3         3       3.346542         0.1547594
+null device 
+          1 

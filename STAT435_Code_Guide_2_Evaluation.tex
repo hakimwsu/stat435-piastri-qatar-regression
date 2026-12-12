@@ -1,0 +1,556 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+\documentclass[
+  11pt,
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\usepackage{framed}
+\definecolor{shadecolor}{RGB}{248,248,248}
+\newenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{0.94,0.16,0.16}{#1}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\BuiltInTok}[1]{#1}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{0.64,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\ImportTok}[1]{#1}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.00,0.00,0.00}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{fvextra}
+\AtBeginDocument{%
+\RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,samepage=true,fontsize=\small}%
+}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  pdftitle={Code and Equation Guide: Part 2},
+  pdfauthor={Hakim Nizam},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={blue},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Code and Equation Guide: Part 2}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{Historical predictions, losses, and diagnostics}
+\author{Hakim Nizam}
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+
+Reading order: the main Qatar report,
+\href{STAT435_Code_Guide_1_Validation.pdf}{Part 1: Development models
+and whole-stint validation}, then this Part 2. The code excerpts below
+come directly from the accompanying \url{analysis.R} and are displayed
+with \texttt{eval\ =\ FALSE} and \texttt{echo\ =\ TRUE}. The tables are
+calculated from saved CSVs; reading this guide does not refit models or
+choose a new penalty.
+
+\section{6. Predict the 2025 laps with the fixed development
+fits}\label{predict-the-2025-laps-with-the-fixed-development-fits}
+
+The final models use all 79 development laps. The 47 eligible 2025 laps
+receive predictions from those fits. I do not fit new coefficients or
+choose a new penalty using their lap times. This is still a historical
+evaluation: the 2025 archive had previously been explored for MATH 420.
+
+\textbf{Purpose.} This code creates one prediction per evaluation lap
+from each already-fitted method, so I can compare all three methods
+against the same 47 observed lap times.
+
+\textbf{Inputs.} \texttt{qatar\_test} contains 47 screened 2025 rows.
+The fitting objects, the development mean, and the selected ridge
+penalty come from the 79 development laps. The code uses the 2025
+predictor values to make predictions; it keeps \texttt{y\_test} for
+scoring them afterward.
+
+\textbf{Source: analysis.R, lines 386-403.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Preserve the training predictor order}
+\NormalTok{x\_test }\OtherTok{\textless{}{-}} \FunctionTok{as.matrix}\NormalTok{(qatar\_test[, }\FunctionTok{colnames}\NormalTok{(x\_train)])}
+\NormalTok{y\_test }\OtherTok{\textless{}{-}}\NormalTok{ qatar\_test}\SpecialCharTok{$}\NormalTok{LapTime}
+
+\CommentTok{\# Generate predictions using the fitted models}
+\NormalTok{mean\_test\_pred }\OtherTok{\textless{}{-}} \FunctionTok{rep}\NormalTok{(}\FunctionTok{mean}\NormalTok{(y\_train), }\FunctionTok{length}\NormalTok{(y\_test))}
+
+\NormalTok{ols\_test\_pred }\OtherTok{\textless{}{-}} \FunctionTok{predict}\NormalTok{(}
+\NormalTok{  ols\_model,}
+  \AttributeTok{newdata =}\NormalTok{ qatar\_test}
+\NormalTok{)}
+
+\NormalTok{ridge\_test\_pred }\OtherTok{\textless{}{-}} \FunctionTok{as.numeric}\NormalTok{(}\FunctionTok{predict}\NormalTok{(}
+\NormalTok{  ridge\_cv,}
+  \AttributeTok{newx =}\NormalTok{ x\_test,}
+  \AttributeTok{s =} \StringTok{"lambda.min"}
+\NormalTok{))}
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{all}\NormalTok{(}\FunctionTok{is.finite}\NormalTok{(}\FunctionTok{c}\NormalTok{(mean\_test\_pred, ols\_test\_pred, ridge\_test\_pred))))}
+\end{Highlighting}
+\end{Shaded}
+
+\texttt{colnames(x\_train)} preserves predictor order. The ridge object
+handles its stored transformation, so I pass the raw \texttt{x\_test}.
+The baseline is the mean of the development responses, not the mean of
+the 2025 responses.
+
+\textbf{What each part does.}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \texttt{x\_test} selects the three predictor columns in the fitting
+  order. It preserves the 47-row order of \texttt{qatar\_test};
+  \texttt{y\_test} extracts the observed times from those same rows.
+\item
+  \texttt{rep(mean(y\_train),\ length(y\_test))} repeats the single
+  development mean 47 times. It creates the baseline prediction vector.
+\item
+  \texttt{predict(ols\_model,\ newdata\ =\ qatar\_test)} applies the
+  stored OLS coefficients to each evaluation row and returns 47
+  predictions.
+\item
+  The ridge call takes the \(47\times3\) predictor matrix and chooses
+  the already-selected \texttt{lambda.min}. With one penalty, its
+  predictions form a 47-row, one-column matrix. \texttt{as.numeric()}
+  converts that to a 47-entry vector. It does not change the fitted
+  coefficients.
+\end{enumerate}
+
+The call on \texttt{ridge\_cv} uses its stored fit on all 79 development
+rows. It does not average the six fold fits or reuse the 79 checking
+predictions in \texttt{fit.preval}: these are 47 new predictor rows for
+historical evaluation.
+
+\textbf{Output and used next.} The three prediction vectors are aligned
+with \texttt{y\_test}: position \(i\) always refers to the same
+evaluation lap. For instance, row 1 is race lap 2, so
+\(\texttt{y\_test[1]}=87.150000\) and
+\(\texttt{ridge\_test\_pred[1]}=87.986834\), both in seconds. The
+scoring code subtracts these paired entries. Sorting one vector
+independently of the others would destroy that pairing, even if all
+vectors still had length 47.
+
+For 2025 lap 2, \((\operatorname{LapNumber},\operatorname{TyreLife},
+\operatorname{Hard})=(2,2,0)\). Substituting the saved original-unit
+ridge coefficients gives \[
+\hat y=88.1529835-0.0327126(2)-0.0503623(2)-0.9219805(0)
+\approx87.986834\ \text{s}.
+\] The observed duration is \(87.150000\) s. Its signed error is \[
+e=y-\hat y=87.150000-87.986834=-0.836834\ \text{s},
+\qquad e^2\approx0.700290\ \text{s}^2.
+\] The negative sign means ridge predicted a slower, longer lap than
+observed. The absolute error is 0.836834 s.
+
+\textbf{How the error functions turn 47 pairs into one score.} The
+functions below take observations as \texttt{actual} and the matching
+prediction vector as \texttt{predicted}. They summarize predictions
+already made; they do not fit or update a model.
+
+\textbf{Source: analysis.R, lines 305-312.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Define two prediction{-}error measures}
+\NormalTok{rmse }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(actual, predicted) \{}
+  \FunctionTok{sqrt}\NormalTok{(}\FunctionTok{mean}\NormalTok{((actual }\SpecialCharTok{{-}}\NormalTok{ predicted)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{))}
+\NormalTok{\}}
+
+\NormalTok{mae }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(actual, predicted) \{}
+  \FunctionTok{mean}\NormalTok{(}\FunctionTok{abs}\NormalTok{(actual }\SpecialCharTok{{-}}\NormalTok{ predicted))}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+In \texttt{rmse(y\_test,\ ridge\_test\_pred)}, subtraction creates 47
+signed errors. Squaring leaves 47 nonnegative squared errors,
+\texttt{mean()} reduces them to one MSE in seconds squared, and
+\texttt{sqrt()} converts that to one RMSE in seconds. In
+\texttt{mae(y\_test,\ ridge\_test\_pred)}, \texttt{abs()} removes each
+error's sign and \texttt{mean()} returns one MAE in seconds. The row
+worked above is one contribution, not the whole score.
+
+Across all 47 evaluation laps, ridge has squared-error sum
+\(\text{114.273449}\) s\(^{2}\) and absolute-error sum
+\(\text{67.704237}\) s. Therefore, \[
+\operatorname{RMSE}
+=\sqrt{\frac{\text{114.273449}}{47}}
+=\text{1.559279}\ \text{s},
+\quad
+\operatorname{MAE}
+=\frac{\text{67.704237}}{47}
+=\text{1.440516}\ \text{s}.
+\]
+
+\section{7. Why the two metrics can
+disagree}\label{why-the-two-metrics-can-disagree}
+
+RMSE squares errors before averaging, while MAE averages absolute
+errors. Both are in seconds after the RMSE square root. They summarize
+different features of prediction error {[}M1{]}. Here, ridge has the
+lowest RMSE, but the mean baseline has the lowest MAE.
+
+\begin{table}[H]
+
+\caption{\label{tab:evaluation-results-table}Frozen historical evaluation on all 47 eligible 2025 laps.}
+\centering
+\begin{tabular}[t]{lrr}
+\toprule
+Method & RMSE (s) & MAE (s)\\
+\midrule
+Mean baseline & 1.656 & 1.377\\
+OLS & 1.766 & 1.606\\
+Ridge & 1.559 & 1.441\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The comparison is paired: both methods predict the same actual lap. The
+script calculates the following differences.
+
+\textbf{Purpose and inputs.} I want to see which method loses on which
+laps, not just compare two overall scores. The input is the same
+\texttt{y\_test} vector and its aligned baseline and ridge predictions.
+
+\textbf{Source: analysis.R, lines 425-430.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Compare the two methods\textquotesingle{} errors on each evaluation lap}
+\NormalTok{mean\_errors }\OtherTok{\textless{}{-}}\NormalTok{ y\_test }\SpecialCharTok{{-}}\NormalTok{ mean\_test\_pred}
+\NormalTok{ridge\_errors }\OtherTok{\textless{}{-}}\NormalTok{ y\_test }\SpecialCharTok{{-}}\NormalTok{ ridge\_test\_pred}
+
+\NormalTok{absolute\_gain }\OtherTok{\textless{}{-}} \FunctionTok{abs}\NormalTok{(mean\_errors) }\SpecialCharTok{{-}} \FunctionTok{abs}\NormalTok{(ridge\_errors)}
+\NormalTok{squared\_gain }\OtherTok{\textless{}{-}}\NormalTok{ mean\_errors}\SpecialCharTok{\^{}}\DecValTok{2} \SpecialCharTok{{-}}\NormalTok{ ridge\_errors}\SpecialCharTok{\^{}}\DecValTok{2}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{What the lines produce.} The first two assignments create two
+47-entry vectors of signed prediction errors. \texttt{abs(mean\_errors)}
+and \texttt{abs(ridge\_errors)} turn them into absolute losses; the
+\texttt{absolute\_gain} subtraction makes one baseline-minus-ridge loss
+difference for each lap. The final line repeats that comparison using
+squared losses instead. The outputs are two 47-entry comparison vectors,
+not new fitted models.
+
+\textbf{Used next.} I plot those entries against the matching lap
+numbers, and I sum them to explain the disagreement between the overall
+metrics.
+
+A positive difference favors ridge because the baseline's loss is
+larger. A negative difference favors the baseline. The baseline has
+smaller absolute error on 30 laps, and ridge on 17. Winning more
+individual laps does not guarantee the smaller squared-error sum.
+
+The sum of baseline-minus-ridge squared losses is \textbf{14.691241
+s\(^{2}\)}, favoring ridge. The corresponding absolute-loss sum is
+\textbf{-2.971301 s}, favoring the baseline. Ridge's larger
+squared-error gains outweigh its squared-error losses, while its
+absolute-error gains do not outweigh the absolute-error losses.
+
+\begin{figure}[H]
+
+{\centering \includegraphics[width=0.93\linewidth]{figures/04_historical_loss_comparison} 
+
+}
+
+\caption{Mean-baseline loss minus ridge loss on each eligible 2025 lap. Positive values favor ridge; negative values favor the baseline. The top panel uses absolute errors in seconds, and the bottom panel uses squared errors in seconds squared. Colors show the recorded tyre compound.}\label{fig:paired-loss-figure}
+\end{figure}
+
+\begin{table}[H]
+
+\caption{\label{tab:stint-results-table}Descriptive RMSE by 2025 stint. The last three columns are in seconds.}
+\centering
+\begin{tabular}[t]{rlrrrr}
+\toprule
+Stint & Compound & Laps & Mean & OLS & Ridge\\
+\midrule
+1 & MEDIUM & 18 & 0.668 & 1.657 & 1.154\\
+2 & MEDIUM & 16 & 1.317 & 1.973 & 1.727\\
+3 & HARD & 13 & 2.677 & 1.640 & 1.809\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ridge loses to the baseline in the two MEDIUM stints and gains in the
+final HARD stint. OLS has the smallest RMSE within that final stint,
+despite its worse overall RMSE. These are descriptions of the fixed
+predictions. Compound, race stage, and stint overlap, so the table
+cannot isolate a causal HARD-tyre effect. It was not used to change the
+model.
+
+\section{8. Read the residual check without
+overclaiming}\label{read-the-residual-check-without-overclaiming}
+
+A training residual is observed time minus fitted time. Positive means
+the recorded lap took longer than predicted; negative means it took less
+time. The script puts observed, fitted, and residual values together,
+then calculates a training RMSE.
+
+\textbf{Purpose and inputs.} This is a check of how the OLS fit behaves
+on its 79 development observations. It uses \texttt{ols\_model}, the
+same development responses used to fit it, and their year labels. It
+does not use the 47 evaluation responses.
+
+\textbf{Source: analysis.R, lines 171-180 and 211-212.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Compare observed times with fitted times}
+\FunctionTok{head}\NormalTok{(}\FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{Observed =}\NormalTok{ qatar\_train}\SpecialCharTok{$}\NormalTok{LapTime,}
+  \AttributeTok{Fitted =} \FunctionTok{fitted}\NormalTok{(ols\_model),}
+  \AttributeTok{Residual =} \FunctionTok{residuals}\NormalTok{(ols\_model)}
+\NormalTok{))}
+
+\CommentTok{\# Calculate training root mean squared error}
+\NormalTok{train\_rmse }\OtherTok{\textless{}{-}} \FunctionTok{sqrt}\NormalTok{(}\FunctionTok{mean}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(ols\_model)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{))}
+\NormalTok{train\_rmse}
+\CommentTok{\# Calculate the mean residual within each year}
+\FunctionTok{tapply}\NormalTok{(}\FunctionTok{residuals}\NormalTok{(ols\_model), qatar\_train}\SpecialCharTok{$}\NormalTok{Year, mean)}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{What the lines produce and how I use them.}
+\texttt{fitted(ols\_model)} gives 79 fitted times, and
+\texttt{residuals(ols\_model)} gives their 79 observed-minus-fitted
+differences in the same order. \texttt{head()} shows the first six
+aligned triples so I can check what a residual means on actual rows.
+\texttt{train\_rmse} is one summary of all 79 training residuals.
+Finally, \texttt{tapply(...,\ Year,\ mean)} separates those residuals by
+development year and returns two group means. Those means and the plot
+help me look for patterns left after fitting; they are not predictions
+for an omitted group or a new race year.
+
+The training RMSE divides the squared-residual sum by 79. It is
+different from the residual standard error in \texttt{summary(lm())},
+whose denominator here is \(79-4=75\) because four coefficients were
+fitted. More importantly, these residuals come from the fitting
+observations, so their error is not the held-out validation error.
+
+\begin{table}[H]
+
+\caption{\label{tab:year-bias-table}A pooled intercept can coexist with opposite residual patterns by year.}
+\centering
+\begin{tabular}[t]{rr}
+\toprule
+Development year & Mean OLS residual (s)\\
+\midrule
+2023 & 0.731\\
+2024 & -0.830\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+OLS underpredicts 2023 times by 0.731 s on average and overpredicts 2024
+times by 0.830 s. Although an intercept makes the full-training residual
+sum approximately zero, it does not force either year's mean to be zero.
+Lab 5 {[}C5{]} motivates looking for patterns of this kind.
+
+\begin{figure}[H]
+
+{\centering \includegraphics[width=0.82\linewidth]{figures/02_training_residuals_by_year} 
+
+}
+
+\caption{Saved OLS residual plot. Color identifies the development year.}\label{fig:residual-figure}
+\end{figure}
+
+This pattern suggests missing contextual information; it does not
+identify its cause. Nearby laps can be dependent, and only two race
+years support development. Neither ridge's coefficient shrinkage nor the
+plot turns the usual \texttt{lm()} p-values into evidence of physical
+causation.
+
+\section{9. Find the code and check the
+references}\label{find-the-code-and-check-the-references}
+
+This guide reads frozen CSVs and displays the existing script. It does
+not rerun \texttt{analysis.R}, refit a model, or use its worked examples
+to retune anything. The canonical script has 507 lines in this version.
+
+\begin{table}[H]
+
+\caption{\label{tab:anchor-map}Navigation map for the accompanying analysis.R.}
+\centering
+\begin{tabular}[t]{ll}
+\toprule
+Topic & Lines\\
+\midrule
+Archive and training-table checks & 25-32; 114-159\\
+OLS model and residual check & 161-180; 189-212\\
+Groups and raw model inputs & 215-245\\
+Ridge CV call and curve & 248-273\\
+Full OLS/baseline held-out loop & 276-298\\
+\addlinespace
+Selected ridge held-out predictions & 300-303\\
+RMSE, MAE, and CV comparison & 305-329\\
+Manual scaling and ridge solve & 332-372\\
+2025 predictions and metrics & 375-422\\
+Paired losses & 425-430\\
+\addlinespace
+SVD shrinkage & 472-483\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Course references.} These are the class connections used in the
+main report.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{{[}C3{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/152669031}{Lab
+  3: Simulation and Multiple Regression}.
+\item
+  \textbf{{[}C5{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/153161889}{Lab
+  5: Advanced Diagnostics}.
+\item
+  \textbf{{[}C6{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/153298884}{Lab
+  6: Manual K-Fold Cross Validation}, with the
+  \href{https://wsu.instructure.com/courses/1911666/files/153298912}{Week
+  6 notes}.
+\item
+  \textbf{{[}C7{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/153298899}{Lab
+  7: High-Dimensional Regression, Lasso and Ridge}.
+\end{itemize}
+
+\textbf{Implementation and metric references.} The examples and
+numerical interpretations above come from this project's saved code and
+predictions.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{{[}R1{]}} R Core Team.
+  \href{https://stat.ethz.ch/R-manual/R-patched/library/stats/html/lm.html}{Fitting
+  Linear Models: \texttt{lm()}}.
+\item
+  \textbf{{[}R2{]}} R Core Team.
+  \href{https://stat.ethz.ch/R-manual/R-patched/library/stats/html/predict.lm.html}{Predict
+  method for linear model fits}, and
+  \href{https://stat.ethz.ch/R-manual/R-patched/library/stats/html/residuals.html}{model
+  residuals}.
+\item
+  \textbf{{[}R3{]}} Friedman, J., Hastie, T., and Tibshirani, R.
+  \href{https://glmnet.stanford.edu/reference/cv.glmnet.html}{Cross-validation
+  for glmnet}.
+\item
+  \textbf{{[}R4{]}} Hastie, T., and Tay, K.
+  \href{https://glmnet.stanford.edu/articles/glmnetFamily.html}{The
+  family Argument for glmnet}. The implementation used \texttt{glmnet}
+  5.1.
+\item
+  \textbf{{[}M1{]}} Hyndman, R. J., and Athanasopoulos, G. (2021).
+  \href{https://otexts.com/fpp3/toolbox.html\#evaluating-point-forecast-accuracy}{Evaluating
+  point forecast accuracy}, in \emph{Forecasting: Principles and
+  Practice}, 3rd ed.
+\end{itemize}
+
+The external documentation was accessed December 11, 2026.
+
+AI assistance supported coding explanations and drafting/editing. The
+saved calculations remain reproducible from the supplied project files.
+
+\end{document}

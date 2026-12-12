@@ -1,0 +1,426 @@
+---
+title: "Code and Equation Guide: Part 1"
+subtitle: "Development models and whole-stint validation"
+author: "Hakim Nizam"
+date: "December 11, 2026"
+output:
+  pdf_document:
+    latex_engine: pdflatex
+    keep_tex: true
+    number_sections: false
+fontsize: 11pt
+geometry: margin=1in
+linkcolor: blue
+urlcolor: blue
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{float}
+  - \usepackage{fvextra}
+  - |
+    \AtBeginDocument{%
+    \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,samepage=true,fontsize=\small}%
+    }
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                     fig.align = "center", fig.pos = "H")
+analysis_code <- readLines("analysis.R", warn = FALSE)
+validation <- read.csv("results/validation_predictions.csv")
+evaluation <- read.csv("results/historical_2025_predictions.csv")
+cv_results <- read.csv("results/validation_results.csv")
+test_results <- read.csv("results/historical_2025_results.csv")
+coefficient_check <- read.csv("results/coefficient_check.csv")
+year_bias <- read.csv("results/training_year_bias.csv")
+metadata <- read.csv("results/run_metadata.csv")
+lambda_best <- as.numeric(metadata$Value[metadata$Item == "Selected_lambda"])
+lambda_grid <- 10^seq(3, -4, length.out = 100)
+lambda_index <- which.min(abs(lambda_grid - lambda_best))
+fmt <- function(x, digits = 3) formatC(x, format = "f", digits = digits)
+guide_table <- function(x, ...) {
+  knitr::kable(x, format = "latex", booktabs = TRUE, position = "H", ...)
+}
+fold_parts <- split(validation, validation$Fold)
+fold_table <- do.call(rbind, lapply(names(fold_parts), function(k) {
+  d <- fold_parts[[k]]
+  data.frame(Fold = as.integer(k), Group = d$Group[1],
+             Held_out = nrow(d), Fitting = nrow(validation) - nrow(d),
+             Ridge_MSE = mean((d$LapTime - d$Ridge)^2))
+}))
+row.names(fold_table) <- NULL
+fold1_train <- validation[validation$Fold != 1, ]
+fold1_mean <- mean(fold1_train$LapNumber)
+fold1_sd <- sqrt(mean((fold1_train$LapNumber - fold1_mean)^2))
+fold1_z <- (5 - fold1_mean) / fold1_sd
+example_train <- validation[validation$Year == 2023 & validation$LapNumber == 5, ]
+raw_example <- c(1, example_train$LapNumber, example_train$TyreLife, example_train$Hard)
+prediction_comparison <- data.frame(
+  Method = c("Mean baseline", "OLS", "Ridge"),
+  Full_training = c(mean(validation$LapTime),
+                    sum(raw_example * coefficient_check$OLS),
+                    sum(raw_example * coefficient_check$Ridge_glmnet)),
+  Held_out = c(example_train$Mean_baseline, example_train$OLS, example_train$Ridge)
+)
+pooled_cv_mse <- mean((validation$LapTime - validation$Ridge)^2)
+unweighted_cv_mse <- mean(fold_table$Ridge_MSE)
+example_test <- evaluation[evaluation$LapNumber == 2, ]
+example_error <- example_test$LapTime - example_test$Ridge
+ridge_sse <- sum((evaluation$LapTime - evaluation$Ridge)^2)
+ridge_sae <- sum(abs(evaluation$LapTime - evaluation$Ridge))
+absolute_gain <- abs(evaluation$LapTime - evaluation$Mean_baseline) -
+                 abs(evaluation$LapTime - evaluation$Ridge)
+squared_gain <- (evaluation$LapTime - evaluation$Mean_baseline)^2 -
+                (evaluation$LapTime - evaluation$Ridge)^2
+by_stint <- do.call(rbind, lapply(split(evaluation, evaluation$Stint), function(d) {
+  data.frame(Stint = d$Stint[1], Compound = d$Compound[1], Laps = nrow(d),
+    Mean = sqrt(mean((d$LapTime - d$Mean_baseline)^2)),
+    OLS = sqrt(mean((d$LapTime - d$OLS)^2)),
+    Ridge = sqrt(mean((d$LapTime - d$Ridge)^2)))
+}))
+row.names(by_stint) <- NULL
+```
+
+Reading order: the main Qatar report, this Part 1, then
+[Part 2: Historical predictions, losses, and diagnostics](STAT435_Code_Guide_2_Evaluation.pdf).
+This part follows the development data through fitting and whole-stint validation.
+
+
+# 1. Start with the objects, not just the model name
+
+I use this guide alongside Sections 4 onward of the main report. It connects
+the R objects to the validation and evaluation equations. The displayed code
+is taken directly from the accompanying [analysis.R](analysis.R), with its
+line numbers identified. Those snippets have `eval = FALSE` and
+`echo = TRUE`: reading this guide does not rerun fitting or select a new
+penalty. Its numerical tables are built from the saved result CSVs.
+
+The development observations are 79 eligible laps from 2023-2024. A row is
+one lap, not one independent race. I predict lap time from race lap number,
+recorded tyre age, and `Hard`, which is 1 for HARD and 0 for MEDIUM.
+MEDIUM is the reference category.
+
+**Where those rows come from.** The JSON archive becomes `qatar_data`,
+a list of session records containing lap lists. `make_lap_row()`
+turns each lap's fields into one table row. `make_candidate_table()`
+stacks those rows, adds year and stint, and keeps rows whose stored
+eligibility flag is true. Applying it to `sessions[1:2]` gives 42 eligible 2023 rows and
+37 eligible 2024 rows; `rbind` joins them into 79 development rows.
+The HARD/MEDIUM labels become the `Hard` indicator. This is the data
+flow in analysis.R, lines 8-23 and 114-159. Screening follows archived
+flags, not how well a model predicts a lap.
+
+**Source: analysis.R, lines 228-240.**
+
+```{r input-objects, code=analysis_code[228:240], eval=FALSE, echo=TRUE}
+```
+
+**Purpose and inputs.** This block turns the screened development table
+into three aligned inputs for validation. It takes the same 79 rows of
+`qatar_train` each time. The matrix keeps only `LapNumber`,
+`TyreLife`, and `Hard`, in that order; the response vector keeps
+their observed lap times. The fold vector records which rows must be
+omitted together. It is not an additional predictor.
+
+**What the lines produce.** `as.matrix()` changes the three selected
+columns into a numeric matrix without rearranging the rows.
+`y_train[i]` is the observed response for row `x_train[i, ]`, and
+`fold_id[i]` is that same lap's group. The check at the bottom verifies
+matching fold/matrix row counts, six groups, and a full-rank
+intercept-plus-predictor matrix.
+The next fitting calls rely on this matching row order.
+
+```{r object-table}
+guide_table(data.frame(
+  Object = c("x_train", "y_train", "OLS design matrix", "fold_id",
+             "Ridge held-out prediction matrix", "x_test"),
+  Size = c("79 x 3", "79 values", "79 x 4", "79 labels",
+           "79 x 100", "47 x 3")),
+  caption = "Dimensions used by the frozen analysis.")
+```
+
+The three columns of `x_train` contain predictors only. The formula-based
+OLS model includes a separate intercept, so its design matrix has four
+columns. For 2023 lap 5, the predictor row is \((5,11,0)\); the OLS design
+row is \((1,5,11,0)\). The leading 1 multiplies the intercept.
+
+The model is
+\[
+\widehat{\operatorname{LapTime}}=
+\hat\beta_0+\hat\beta_1\operatorname{LapNumber}
++\hat\beta_2\operatorname{TyreLife}+\hat\beta_3\operatorname{Hard}.
+\]
+A coefficient describes a conditional association with predicted seconds,
+holding the other columns fixed. It does not, on its own, identify a
+physical tyre effect. Lab 3 [C3] supplies the multiple-regression starting
+point; the official R `lm()` reference [R1] explains the formula interface.
+
+
+
+# 2. Keep the group together, and learn scales from fitting rows
+
+Randomly splitting nearby laps could place very similar laps in both the
+fitting and checking sets. I instead omit one complete year-and-stint group
+at a time. `interaction()` makes the group labels; `as.integer()`
+turns those factor levels into fold numbers.
+
+**Sources: analysis.R, lines 215-225 and 236-237.**
+
+```{r group-code, code=c(analysis_code[215:225], analysis_code[236:237]), eval=FALSE, echo=TRUE}
+```
+
+```{r group-table}
+guide_table(fold_table[, 1:4],
+  col.names = c("Fold", "Year/stint", "Held-out laps", "Fitting laps"),
+  caption = "Each group is omitted once. Fold labels are not chronological order.")
+```
+
+For fold 1, the seven laps in `2023_1` are held out, leaving 72 fitting
+laps. The held-out outcomes must not determine that fold's coefficients,
+baseline mean, or predictor scales. The R object passed to cross-validation
+is the raw `x_train`; `glmnet` learns its means and scales separately
+inside each fitting fold.
+
+For predictor \(j\) and fitting set \(T\), the scaling rule is
+\[
+\mu_{j,T}=\frac1{|T|}\sum_{i\in T}x_{ij},\qquad
+a_{j,T}=\sqrt{\frac1{|T|}\sum_{i\in T}(x_{ij}-\mu_{j,T})^2},
+\qquad z_{ij,T}=\frac{x_{ij}-\mu_{j,T}}{a_{j,T}}.
+\]
+The standard deviation uses the population denominator \(|T|\), matching
+the manual check in the script. For fold 1, the fitting laps have
+\(\mu_{\mathrm{LapNumber},T}=\text{`r fmt(fold1_mean, 5)`}\) and
+\(a_{\mathrm{LapNumber},T}=\text{`r fmt(fold1_sd, 5)`}\). Thus lap 5 is
+\[
+z_{\mathrm{LapNumber},T}
+=\frac{5-\text{`r fmt(fold1_mean, 5)`}}{\text{`r fmt(fold1_sd, 5)`}}
+=\text{`r fmt(fold1_z, 5)`}.
+\]
+This is a predictor transformation, not a prediction in seconds. At
+prediction time I reuse the fitting set's scale. I do not recalculate it
+from the omitted laps. Whole-stint splitting adapts Lab 6's validation idea
+[C6]; it still leaves other stints from the same race years in fitting.
+
+
+
+# 3. What the ridge call selects
+
+**Purpose.** I need one penalty chosen by held-out prediction error,
+and I need to keep the predictions used to calculate that error.
+
+**Inputs.** The call receives the raw `x_train` matrix of 79 rows and
+three columns, its matching 79 observed times in `y_train`, and 79
+whole-group labels in `fold_id`. The grid contains 100 candidate
+penalties. No 2025 response enters these inputs.
+
+**Source: analysis.R, lines 248-266.**
+
+```{r ridge-cv-code, code=analysis_code[248:266], eval=FALSE, echo=TRUE}
+```
+
+`alpha = 0` requests ridge. `family = gaussian()` uses the Gaussian
+family-object implementation, matching the criterion below. The intercept
+is unpenalized; standardization includes the binary `Hard` column.
+`foldid` creates the whole-stint separation. `grouped = TRUE`
+summarizes fold losses and their descriptive error bars; it does not
+construct the groups. `keep = TRUE` retains held-out predictions [R3].
+
+**What happens inside this call.** For a particular penalty and omitted
+group, the fitting rows determine the coefficients and preprocessing.
+The resulting fit predicts the omitted rows. Doing this across six groups
+gives one held-out prediction for each of the 79 laps at that penalty.
+Doing it along the supplied grid fills 100 prediction columns. For
+example, the first group's seven predictions come from its 72 fitting
+rows, not from a fit that includes those seven outcomes.
+
+**Outputs and how I use them.** `ridge_cv` is a collection of results,
+not a vector of lap times. Its `cvm` contains one pooled MSE for each
+penalty, while `lambda.min` stores the selected penalty value.
+`fit.preval` stores the checking predictions. The object also retains
+the development fit on all 79 rows; that fit supplies the later 2025
+predictions. These two prediction sources serve different purposes.
+
+With \(n\) fitting rows, centered response \(y_c\), and standardized
+predictors \(Z\), the fitting problem and its normal equations are
+\[
+\min_b\left\{\frac{\|y_c-Zb\|^2}{2n}
++\frac{\lambda}{2}\|b\|^2\right\},
+\qquad
+(Z^\mathsf TZ+n\lambda I)\hat b=Z^\mathsf Ty_c.
+\]
+The script's direct calculation uses `solve(A, rhs)` at lines 347-351.
+It solves this linear system. The \(\lambda I\) penalty acts on standardized
+slopes, not the intercept. Lab 7 [C7] motivates this shrinkage.
+
+```{r cv-curve, out.width="82%", fig.cap="Saved six-group validation curve. The vertical lines mark lambda.min and lambda.1se; the frozen analysis uses lambda.min."}
+knitr::include_graphics("figures/03_ridge_validation_curve.png")
+```
+
+The selected penalty is \(\lambda=\text{`r fmt(lambda_best, 7)`}\), entry
+**`r lambda_index`** of the supplied grid. It minimizes the plotted MSE.
+Because the horizontal axis is \(-\log\lambda\), the left side means a
+stronger penalty and the right side a weaker one. The `lambda.1se` line
+marks the strongest penalty within one estimated standard error of the
+minimum; I use `lambda.min`.
+The bars are not race-level confidence intervals: the six folds have
+overlapping fitting sets and come from only two race environments.
+
+
+
+# 4. Follow one complete held-out prediction loop
+
+The baseline and OLS use the same omitted groups as ridge. Below is the
+complete loop, including the rank check used to support a unique OLS
+coefficient vector.
+
+**Source: analysis.R, lines 276-298.**
+
+```{r complete-oof-loop, code=analysis_code[276:298], eval=FALSE, echo=TRUE}
+```
+
+**Read the first iteration as a concrete example.**
+
+1. With `k = 1`, `held_out` contains seven `TRUE` values and
+   72 `FALSE` values. It identifies the seven `2023_1` laps.
+2. `qatar_train[!held_out, ]` sends the other 72 rows to `lm()`.
+   The fitted object contains four OLS coefficients: an intercept and
+   three slopes.
+3. `newdata = qatar_train[held_out, ]` supplies seven predictor rows
+   to that fit. `predict()` returns seven lap-time predictions in seconds.
+4. The assignment to `ols_cv_pred[held_out]` puts those seven values
+   back in their original row positions. The baseline line puts the mean
+   of the 72 fitting outcomes into the same seven positions.
+
+`held_out` is a logical vector. The `!` operator selects the other
+rows for fitting. Each `predict()` result is written back into the
+positions of the omitted laps. After the loop, every development lap has
+one prediction from a fit that omitted its entire group. For the baseline,
+the mean is also recomputed from those fitting rows.
+
+The `newdata` frame still contains its recorded `LapTime` column,
+but the stored formula uses only the three predictor columns to make
+predictions. The held-out times are retained for checking the returned
+predictions afterward.
+
+Ridge already performed its foldwise fits inside `cv.glmnet()`. I retrieve
+the column for the chosen penalty:
+
+**Source: analysis.R, lines 300-303.**
+
+```{r ridge-oof-column, code=analysis_code[300:303], eval=FALSE, echo=TRUE}
+```
+
+`fit.preval` has 79 rows and 100 penalty columns. `match()` finds
+column 45 here. The code finds that position from the selected value rather
+than assuming it is always 45. These predictions differ from
+`fitted(ols_model)` or full-training ridge predictions, which use all 79
+development outcomes.
+
+**What column 45 means.** `ridge_index` is one integer, 45 in this run.
+The expression `[, ridge_index]` keeps all prediction rows but only
+that selected penalty column. The resulting `ridge_cv_pred` has
+79 entries in the original development-row order. Each entry predicts
+that lap using a fit that omitted its own group; the entries are not all
+generated by one common 79-row fitting model.
+
+```{r selected-object-check}
+guide_table(data.frame(
+  Object = c("ridge_cv$fit.preval", "ridge_index", "ridge_cv_pred"),
+  Meaning = c("79 rows x 100 penalty columns", "Selected column: 45",
+              "79 aligned held-out predictions")),
+  caption = "Reading the selected-prediction objects from the frozen run.")
+```
+
+**Used next.** I compare those 79 entries with the matching
+`y_train` values. Taking `ridge_cv_pred[1]` as an example gives
+86.863202 s for the 2023 lap whose observed time is 90.471 s. The table
+below shows why replacing this with a full-training fitted value would
+change the validation calculation.
+
+```{r prediction-kind-table}
+guide_table(prediction_comparison, digits = 3,
+  col.names = c("Method", "Full-training prediction", "Held-out prediction"),
+  caption = "2023 lap 5: observed time is 90.471 s. All predictions are in seconds.")
+```
+
+
+
+# 5. Pool lap errors before taking the square root
+
+For group \(g\), let \(n_g\) be its number of held-out laps and let
+\(\widehat y_i^{(-g)}(\lambda)\) be a prediction from the other groups.
+Then
+\[
+M_g(\lambda)=\frac1{n_g}\sum_{i\in g}
+(y_i-\widehat y_i^{(-g)}(\lambda))^2,\qquad
+\operatorname{CV\!-\!MSE}(\lambda)
+=\sum_{g=1}^{6}\frac{n_g}{79}M_g(\lambda).
+\]
+This equals the average of all 79 held-out squared errors. It gives each
+lap the same weight, so a 23-lap group contributes more than a seven-lap
+group. It is not the unweighted mean of six group MSEs.
+
+```{r fold-mse-table}
+guide_table(fold_table[, c("Fold", "Group", "Held_out", "Ridge_MSE")],
+  digits = 6, col.names = c("Fold", "Group", "Laps", "Ridge MSE"),
+  caption = "Fold losses at the fixed selected penalty, calculated from the saved predictions.")
+```
+
+The weighted result is **`r fmt(pooled_cv_mse, 9)` s\(^{2}\)**. Taking its
+square root gives **`r fmt(sqrt(pooled_cv_mse), 6)` s**. In contrast, the
+unweighted fold mean would be **`r fmt(unweighted_cv_mse, 6)` s\(^{2}\)**.
+Likewise, averaging six fold RMSEs is not the same operation as taking the
+square root of the pooled MSE.
+
+**Source: analysis.R, lines 305-312.**
+
+```{r metric-functions, code=analysis_code[305:312], eval=FALSE, echo=TRUE}
+```
+
+**Function inputs and output.** `rmse(y_train, ridge_cv_pred)` takes
+79 observed times and 79 predictions in the same order. Subtracting
+them produces 79 signed errors; squaring, averaging, and taking the
+square root produces one RMSE in seconds. `mae()` takes the same
+aligned pairs and returns one mean absolute error. Neither function
+fits coefficients or makes predictions. The three method rows below
+come from passing each method's held-out vector to these same functions.
+
+```{r cv-results-table}
+guide_table(cv_results, digits = 3,
+  col.names = c("Method", "CV RMSE (s)", "CV MAE (s)"),
+  caption = "The three methods checked on the same held-out development laps.")
+```
+
+Ridge's penalty was chosen using this CV curve, so its minimum is a tuning
+result. It is not an unbiased final test score. The saved CSV calculations
+reproduce the selected `ridge_cv$cvm` value to numerical precision.
+
+
+
+
+
+
+# Development-code map and references
+
+The canonical script has 507 lines in this version. The second guide continues
+with the fixed 2025 predictions, the two error measures, and diagnostics.
+
+| Calculation | analysis.R lines |
+|:--|:--|
+| Training-table checks and compound indicator | 149-159 |
+| Full-training OLS | 161-168 |
+| Year-and-stint groups; raw predictors | 215-245 |
+| Ridge cross-validation | 248-273 |
+| Complete baseline/OLS held-out loop | 276-298 |
+| Selected ridge held-out column | 300-303 |
+| Error functions and validation comparison | 305-329 |
+| Manual scaling and ridge coefficient check | 332-372 |
+
+- **[C3]** STAT 435, Fall 2026. [Lab 3: Simulation and Multiple Regression](https://wsu.instructure.com/courses/1911666/files/152669031).
+- **[C6]** STAT 435, Fall 2026. [Lab 6: Manual K-Fold Cross Validation](https://wsu.instructure.com/courses/1911666/files/153298884), with the [Week 6 notes](https://wsu.instructure.com/courses/1911666/files/153298912).
+- **[C7]** STAT 435, Fall 2026. [Lab 7: High-Dimensional Regression, Lasso and Ridge](https://wsu.instructure.com/courses/1911666/files/153298899).
+- **[R1]** R Core Team. [Fitting Linear Models: `lm()`](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/lm.html).
+- **[R3]** Friedman, J., Hastie, T., and Tibshirani, R. [Cross-validation for glmnet](https://glmnet.stanford.edu/reference/cv.glmnet.html).
+- **[R4]** Hastie, T., and Tay, K. [The family Argument for glmnet](https://glmnet.stanford.edu/articles/glmnetFamily.html). The implementation used `glmnet` 5.1.
+
+External documentation accessed December 11, 2026. AI assistance supported
+coding explanations and drafting/editing; the saved calculations remain reproducible.

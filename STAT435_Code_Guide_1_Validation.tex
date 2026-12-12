@@ -1,0 +1,692 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+\documentclass[
+  11pt,
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\usepackage{framed}
+\definecolor{shadecolor}{RGB}{248,248,248}
+\newenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{0.94,0.16,0.16}{#1}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\BuiltInTok}[1]{#1}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{0.64,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\ImportTok}[1]{#1}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.00,0.00,0.00}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{fvextra}
+\AtBeginDocument{%
+\RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,samepage=true,fontsize=\small}%
+}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  pdftitle={Code and Equation Guide: Part 1},
+  pdfauthor={Hakim Nizam},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={blue},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Code and Equation Guide: Part 1}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{Development models and whole-stint validation}
+\author{Hakim Nizam}
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+
+Reading order: the main Qatar report, this Part 1, then
+\href{STAT435_Code_Guide_2_Evaluation.pdf}{Part 2: Historical
+predictions, losses, and diagnostics}. This part follows the development
+data through fitting and whole-stint validation.
+
+\section{1. Start with the objects, not just the model
+name}\label{start-with-the-objects-not-just-the-model-name}
+
+I use this guide alongside Sections 4 onward of the main report. It
+connects the R objects to the validation and evaluation equations. The
+displayed code is taken directly from the accompanying \url{analysis.R},
+with its line numbers identified. Those snippets have
+\texttt{eval\ =\ FALSE} and \texttt{echo\ =\ TRUE}: reading this guide
+does not rerun fitting or select a new penalty. Its numerical tables are
+built from the saved result CSVs.
+
+The development observations are 79 eligible laps from 2023-2024. A row
+is one lap, not one independent race. I predict lap time from race lap
+number, recorded tyre age, and \texttt{Hard}, which is 1 for HARD and 0
+for MEDIUM. MEDIUM is the reference category.
+
+\textbf{Where those rows come from.} The JSON archive becomes
+\texttt{qatar\_data}, a list of session records containing lap lists.
+\texttt{make\_lap\_row()} turns each lap's fields into one table row.
+\texttt{make\_candidate\_table()} stacks those rows, adds year and
+stint, and keeps rows whose stored eligibility flag is true. Applying it
+to \texttt{sessions{[}1:2{]}} gives 42 eligible 2023 rows and 37
+eligible 2024 rows; \texttt{rbind} joins them into 79 development rows.
+The HARD/MEDIUM labels become the \texttt{Hard} indicator. This is the
+data flow in analysis.R, lines 8-23 and 114-159. Screening follows
+archived flags, not how well a model predicts a lap.
+
+\textbf{Source: analysis.R, lines 228-240.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Store the three predictors in a numeric matrix}
+\NormalTok{x\_train }\OtherTok{\textless{}{-}} \FunctionTok{as.matrix}\NormalTok{(}
+\NormalTok{  qatar\_train[, }\FunctionTok{c}\NormalTok{(}\StringTok{"LapNumber"}\NormalTok{, }\StringTok{"TyreLife"}\NormalTok{, }\StringTok{"Hard"}\NormalTok{)]}
+\NormalTok{)}
+
+\CommentTok{\# Store the response}
+\NormalTok{y\_train }\OtherTok{\textless{}{-}}\NormalTok{ qatar\_train}\SpecialCharTok{$}\NormalTok{LapTime}
+
+\CommentTok{\# Assign each group an integer validation{-}fold label}
+\NormalTok{fold\_id }\OtherTok{\textless{}{-}} \FunctionTok{as.integer}\NormalTok{(qatar\_train}\SpecialCharTok{$}\NormalTok{Group)}
+
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{length}\NormalTok{(fold\_id) }\SpecialCharTok{==} \FunctionTok{nrow}\NormalTok{(x\_train), }\FunctionTok{nlevels}\NormalTok{(qatar\_train}\SpecialCharTok{$}\NormalTok{Group) }\SpecialCharTok{==} \DecValTok{6}\DataTypeTok{L}\NormalTok{,}
+  \FunctionTok{all}\NormalTok{(}\FunctionTok{table}\NormalTok{(fold\_id) }\SpecialCharTok{\textgreater{}} \DecValTok{0}\NormalTok{), }\FunctionTok{qr}\NormalTok{(}\FunctionTok{cbind}\NormalTok{(}\DecValTok{1}\NormalTok{, x\_train))}\SpecialCharTok{$}\NormalTok{rank }\SpecialCharTok{==} \FunctionTok{ncol}\NormalTok{(x\_train) }\SpecialCharTok{+} \DecValTok{1}\DataTypeTok{L}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{Purpose and inputs.} This block turns the screened development
+table into three aligned inputs for validation. It takes the same 79
+rows of \texttt{qatar\_train} each time. The matrix keeps only
+\texttt{LapNumber}, \texttt{TyreLife}, and \texttt{Hard}, in that order;
+the response vector keeps their observed lap times. The fold vector
+records which rows must be omitted together. It is not an additional
+predictor.
+
+\textbf{What the lines produce.} \texttt{as.matrix()} changes the three
+selected columns into a numeric matrix without rearranging the rows.
+\texttt{y\_train{[}i{]}} is the observed response for row
+\texttt{x\_train{[}i,\ {]}}, and \texttt{fold\_id{[}i{]}} is that same
+lap's group. The check at the bottom verifies matching fold/matrix row
+counts, six groups, and a full-rank intercept-plus-predictor matrix. The
+next fitting calls rely on this matching row order.
+
+\begin{table}[H]
+
+\caption{\label{tab:object-table}Dimensions used by the frozen analysis.}
+\centering
+\begin{tabular}[t]{ll}
+\toprule
+Object & Size\\
+\midrule
+x\_train & 79 x 3\\
+y\_train & 79 values\\
+OLS design matrix & 79 x 4\\
+fold\_id & 79 labels\\
+Ridge held-out prediction matrix & 79 x 100\\
+\addlinespace
+x\_test & 47 x 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The three columns of \texttt{x\_train} contain predictors only. The
+formula-based OLS model includes a separate intercept, so its design
+matrix has four columns. For 2023 lap 5, the predictor row is
+\((5,11,0)\); the OLS design row is \((1,5,11,0)\). The leading 1
+multiplies the intercept.
+
+The model is \[
+\widehat{\operatorname{LapTime}}=
+\hat\beta_0+\hat\beta_1\operatorname{LapNumber}
++\hat\beta_2\operatorname{TyreLife}+\hat\beta_3\operatorname{Hard}.
+\] A coefficient describes a conditional association with predicted
+seconds, holding the other columns fixed. It does not, on its own,
+identify a physical tyre effect. Lab 3 {[}C3{]} supplies the
+multiple-regression starting point; the official R \texttt{lm()}
+reference {[}R1{]} explains the formula interface.
+
+\section{2. Keep the group together, and learn scales from fitting
+rows}\label{keep-the-group-together-and-learn-scales-from-fitting-rows}
+
+Randomly splitting nearby laps could place very similar laps in both the
+fitting and checking sets. I instead omit one complete year-and-stint
+group at a time. \texttt{interaction()} makes the group labels;
+\texttt{as.integer()} turns those factor levels into fold numbers.
+
+\textbf{Sources: analysis.R, lines 215-225 and 236-237.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Identify each year{-}and{-}stint combination}
+\NormalTok{qatar\_train}\SpecialCharTok{$}\NormalTok{Group }\OtherTok{\textless{}{-}} \FunctionTok{interaction}\NormalTok{(}
+\NormalTok{  qatar\_train}\SpecialCharTok{$}\NormalTok{Year,}
+\NormalTok{  qatar\_train}\SpecialCharTok{$}\NormalTok{Stint,}
+  \AttributeTok{sep =} \StringTok{"\_"}\NormalTok{,}
+  \AttributeTok{drop =} \ConstantTok{TRUE}
+\NormalTok{)}
+
+\CommentTok{\# Inspect group sizes and the number of groups}
+\FunctionTok{table}\NormalTok{(qatar\_train}\SpecialCharTok{$}\NormalTok{Group)}
+\FunctionTok{nlevels}\NormalTok{(qatar\_train}\SpecialCharTok{$}\NormalTok{Group)}
+\CommentTok{\# Assign each group an integer validation{-}fold label}
+\NormalTok{fold\_id }\OtherTok{\textless{}{-}} \FunctionTok{as.integer}\NormalTok{(qatar\_train}\SpecialCharTok{$}\NormalTok{Group)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{table}[H]
+
+\caption{\label{tab:group-table}Each group is omitted once. Fold labels are not chronological order.}
+\centering
+\begin{tabular}[t]{rlrr}
+\toprule
+Fold & Year/stint & Held-out laps & Fitting laps\\
+\midrule
+1 & 2023\_1 & 7 & 72\\
+2 & 2024\_1 & 23 & 56\\
+3 & 2023\_2 & 8 & 71\\
+4 & 2023\_3 & 14 & 65\\
+5 & 2023\_4 & 13 & 66\\
+\addlinespace
+6 & 2024\_4 & 14 & 65\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For fold 1, the seven laps in \texttt{2023\_1} are held out, leaving 72
+fitting laps. The held-out outcomes must not determine that fold's
+coefficients, baseline mean, or predictor scales. The R object passed to
+cross-validation is the raw \texttt{x\_train}; \texttt{glmnet} learns
+its means and scales separately inside each fitting fold.
+
+For predictor \(j\) and fitting set \(T\), the scaling rule is \[
+\mu_{j,T}=\frac1{|T|}\sum_{i\in T}x_{ij},\qquad
+a_{j,T}=\sqrt{\frac1{|T|}\sum_{i\in T}(x_{ij}-\mu_{j,T})^2},
+\qquad z_{ij,T}=\frac{x_{ij}-\mu_{j,T}}{a_{j,T}}.
+\] The standard deviation uses the population denominator \(|T|\),
+matching the manual check in the script. For fold 1, the fitting laps
+have \(\mu_{\mathrm{LapNumber},T}=\text{33.55556}\) and
+\(a_{\mathrm{LapNumber},T}=\text{15.42985}\). Thus lap 5 is \[
+z_{\mathrm{LapNumber},T}
+=\frac{5-\text{33.55556}}{\text{15.42985}}
+=\text{-1.85067}.
+\] This is a predictor transformation, not a prediction in seconds. At
+prediction time I reuse the fitting set's scale. I do not recalculate it
+from the omitted laps. Whole-stint splitting adapts Lab 6's validation
+idea {[}C6{]}; it still leaves other stints from the same race years in
+fitting.
+
+\section{3. What the ridge call
+selects}\label{what-the-ridge-call-selects}
+
+\textbf{Purpose.} I need one penalty chosen by held-out prediction
+error, and I need to keep the predictions used to calculate that error.
+
+\textbf{Inputs.} The call receives the raw \texttt{x\_train} matrix of
+79 rows and three columns, its matching 79 observed times in
+\texttt{y\_train}, and 79 whole-group labels in \texttt{fold\_id}. The
+grid contains 100 candidate penalties. No 2025 response enters these
+inputs.
+
+\textbf{Source: analysis.R, lines 248-266.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{library}\NormalTok{(glmnet)}
+
+\CommentTok{\# Try 100 penalty strengths, from strong to weak}
+\NormalTok{lambda\_grid }\OtherTok{\textless{}{-}} \DecValTok{10}\SpecialCharTok{\^{}}\FunctionTok{seq}\NormalTok{(}\DecValTok{3}\NormalTok{, }\SpecialCharTok{{-}}\DecValTok{4}\NormalTok{, }\AttributeTok{length.out =} \DecValTok{100}\NormalTok{)}
+
+\CommentTok{\# Tune ridge using our six whole{-}stint folds}
+\NormalTok{ridge\_cv }\OtherTok{\textless{}{-}} \FunctionTok{cv.glmnet}\NormalTok{(}
+  \AttributeTok{x =}\NormalTok{ x\_train,}
+  \AttributeTok{y =}\NormalTok{ y\_train,}
+  \AttributeTok{family =} \FunctionTok{gaussian}\NormalTok{(),}
+  \AttributeTok{alpha =} \DecValTok{0}\NormalTok{,}
+  \AttributeTok{lambda =}\NormalTok{ lambda\_grid,}
+  \AttributeTok{foldid =}\NormalTok{ fold\_id,}
+  \AttributeTok{type.measure =} \StringTok{"mse"}\NormalTok{,}
+  \AttributeTok{standardize =} \ConstantTok{TRUE}\NormalTok{,}
+  \AttributeTok{intercept =} \ConstantTok{TRUE}\NormalTok{,}
+  \AttributeTok{grouped =} \ConstantTok{TRUE}\NormalTok{,}
+  \AttributeTok{keep =} \ConstantTok{TRUE}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\texttt{alpha\ =\ 0} requests ridge. \texttt{family\ =\ gaussian()} uses
+the Gaussian family-object implementation, matching the criterion below.
+The intercept is unpenalized; standardization includes the binary
+\texttt{Hard} column. \texttt{foldid} creates the whole-stint
+separation. \texttt{grouped\ =\ TRUE} summarizes fold losses and their
+descriptive error bars; it does not construct the groups.
+\texttt{keep\ =\ TRUE} retains held-out predictions {[}R3{]}.
+
+\textbf{What happens inside this call.} For a particular penalty and
+omitted group, the fitting rows determine the coefficients and
+preprocessing. The resulting fit predicts the omitted rows. Doing this
+across six groups gives one held-out prediction for each of the 79 laps
+at that penalty. Doing it along the supplied grid fills 100 prediction
+columns. For example, the first group's seven predictions come from its
+72 fitting rows, not from a fit that includes those seven outcomes.
+
+\textbf{Outputs and how I use them.} \texttt{ridge\_cv} is a collection
+of results, not a vector of lap times. Its \texttt{cvm} contains one
+pooled MSE for each penalty, while \texttt{lambda.min} stores the
+selected penalty value. \texttt{fit.preval} stores the checking
+predictions. The object also retains the development fit on all 79 rows;
+that fit supplies the later 2025 predictions. These two prediction
+sources serve different purposes.
+
+With \(n\) fitting rows, centered response \(y_c\), and standardized
+predictors \(Z\), the fitting problem and its normal equations are \[
+\min_b\left\{\frac{\|y_c-Zb\|^2}{2n}
++\frac{\lambda}{2}\|b\|^2\right\},
+\qquad
+(Z^\mathsf TZ+n\lambda I)\hat b=Z^\mathsf Ty_c.
+\] The script's direct calculation uses \texttt{solve(A,\ rhs)} at lines
+347-351. It solves this linear system. The \(\lambda I\) penalty acts on
+standardized slopes, not the intercept. Lab 7 {[}C7{]} motivates this
+shrinkage.
+
+\begin{figure}[H]
+
+{\centering \includegraphics[width=0.82\linewidth]{figures/03_ridge_validation_curve} 
+
+}
+
+\caption{Saved six-group validation curve. The vertical lines mark lambda.min and lambda.1se; the frozen analysis uses lambda.min.}\label{fig:cv-curve}
+\end{figure}
+
+The selected penalty is \(\lambda=\text{0.7742637}\), entry \textbf{45}
+of the supplied grid. It minimizes the plotted MSE. Because the
+horizontal axis is \(-\log\lambda\), the left side means a stronger
+penalty and the right side a weaker one. The \texttt{lambda.1se} line
+marks the strongest penalty within one estimated standard error of the
+minimum; I use \texttt{lambda.min}. The bars are not race-level
+confidence intervals: the six folds have overlapping fitting sets and
+come from only two race environments.
+
+\section{4. Follow one complete held-out prediction
+loop}\label{follow-one-complete-held-out-prediction-loop}
+
+The baseline and OLS use the same omitted groups as ridge. Below is the
+complete loop, including the rank check used to support a unique OLS
+coefficient vector.
+
+\textbf{Source: analysis.R, lines 276-298.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Create spaces for held{-}out predictions}
+\NormalTok{ols\_cv\_pred }\OtherTok{\textless{}{-}} \FunctionTok{rep}\NormalTok{(}\ConstantTok{NA\_real\_}\NormalTok{, }\FunctionTok{length}\NormalTok{(y\_train))}
+\NormalTok{mean\_cv\_pred }\OtherTok{\textless{}{-}} \FunctionTok{rep}\NormalTok{(}\ConstantTok{NA\_real\_}\NormalTok{, }\FunctionTok{length}\NormalTok{(y\_train))}
+
+\CommentTok{\# Hold out one complete group at a time}
+\ControlFlowTok{for}\NormalTok{ (k }\ControlFlowTok{in} \FunctionTok{sort}\NormalTok{(}\FunctionTok{unique}\NormalTok{(fold\_id))) \{}
+\NormalTok{  held\_out }\OtherTok{\textless{}{-}}\NormalTok{ fold\_id }\SpecialCharTok{==}\NormalTok{ k}
+
+  \CommentTok{\# Every fitting fold must support a unique OLS coefficient vector.}
+  \FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{qr}\NormalTok{(}\FunctionTok{cbind}\NormalTok{(}\DecValTok{1}\NormalTok{, x\_train[}\SpecialCharTok{!}\NormalTok{held\_out, , }\AttributeTok{drop =} \ConstantTok{FALSE}\NormalTok{]))}\SpecialCharTok{$}\NormalTok{rank }\SpecialCharTok{==} \FunctionTok{ncol}\NormalTok{(x\_train) }\SpecialCharTok{+} \DecValTok{1}\DataTypeTok{L}\NormalTok{)}
+  
+\NormalTok{  fold\_ols }\OtherTok{\textless{}{-}} \FunctionTok{lm}\NormalTok{(}
+\NormalTok{    LapTime }\SpecialCharTok{\textasciitilde{}}\NormalTok{ LapNumber }\SpecialCharTok{+}\NormalTok{ TyreLife }\SpecialCharTok{+}\NormalTok{ Hard,}
+    \AttributeTok{data =}\NormalTok{ qatar\_train[}\SpecialCharTok{!}\NormalTok{held\_out, ]}
+\NormalTok{  )}
+  
+\NormalTok{  ols\_cv\_pred[held\_out] }\OtherTok{\textless{}{-}} \FunctionTok{predict}\NormalTok{(}
+\NormalTok{    fold\_ols,}
+    \AttributeTok{newdata =}\NormalTok{ qatar\_train[held\_out, ]}
+\NormalTok{  )}
+  
+\NormalTok{  mean\_cv\_pred[held\_out] }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(y\_train[}\SpecialCharTok{!}\NormalTok{held\_out])}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{Read the first iteration as a concrete example.}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  With \texttt{k\ =\ 1}, \texttt{held\_out} contains seven \texttt{TRUE}
+  values and 72 \texttt{FALSE} values. It identifies the seven
+  \texttt{2023\_1} laps.
+\item
+  \texttt{qatar\_train{[}!held\_out,\ {]}} sends the other 72 rows to
+  \texttt{lm()}. The fitted object contains four OLS coefficients: an
+  intercept and three slopes.
+\item
+  \texttt{newdata\ =\ qatar\_train{[}held\_out,\ {]}} supplies seven
+  predictor rows to that fit. \texttt{predict()} returns seven lap-time
+  predictions in seconds.
+\item
+  The assignment to \texttt{ols\_cv\_pred{[}held\_out{]}} puts those
+  seven values back in their original row positions. The baseline line
+  puts the mean of the 72 fitting outcomes into the same seven
+  positions.
+\end{enumerate}
+
+\texttt{held\_out} is a logical vector. The \texttt{!} operator selects
+the other rows for fitting. Each \texttt{predict()} result is written
+back into the positions of the omitted laps. After the loop, every
+development lap has one prediction from a fit that omitted its entire
+group. For the baseline, the mean is also recomputed from those fitting
+rows.
+
+The \texttt{newdata} frame still contains its recorded \texttt{LapTime}
+column, but the stored formula uses only the three predictor columns to
+make predictions. The held-out times are retained for checking the
+returned predictions afterward.
+
+Ridge already performed its foldwise fits inside \texttt{cv.glmnet()}. I
+retrieve the column for the chosen penalty:
+
+\textbf{Source: analysis.R, lines 300-303.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Retrieve ridge\textquotesingle{}s held{-}out predictions at its selected penalty}
+\NormalTok{ridge\_index }\OtherTok{\textless{}{-}} \FunctionTok{match}\NormalTok{(ridge\_cv}\SpecialCharTok{$}\NormalTok{lambda.min, ridge\_cv}\SpecialCharTok{$}\NormalTok{lambda)}
+\NormalTok{ridge\_cv\_pred }\OtherTok{\textless{}{-}}\NormalTok{ ridge\_cv}\SpecialCharTok{$}\NormalTok{fit.preval[, ridge\_index]}
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{all}\NormalTok{(}\FunctionTok{is.finite}\NormalTok{(}\FunctionTok{c}\NormalTok{(ols\_cv\_pred, mean\_cv\_pred, ridge\_cv\_pred))))}
+\end{Highlighting}
+\end{Shaded}
+
+\texttt{fit.preval} has 79 rows and 100 penalty columns.
+\texttt{match()} finds column 45 here. The code finds that position from
+the selected value rather than assuming it is always 45. These
+predictions differ from \texttt{fitted(ols\_model)} or full-training
+ridge predictions, which use all 79 development outcomes.
+
+\textbf{What column 45 means.} \texttt{ridge\_index} is one integer, 45
+in this run. The expression \texttt{{[},\ ridge\_index{]}} keeps all
+prediction rows but only that selected penalty column. The resulting
+\texttt{ridge\_cv\_pred} has 79 entries in the original development-row
+order. Each entry predicts that lap using a fit that omitted its own
+group; the entries are not all generated by one common 79-row fitting
+model.
+
+\begin{table}[H]
+
+\caption{\label{tab:selected-object-check}Reading the selected-prediction objects from the frozen run.}
+\centering
+\begin{tabular}[t]{ll}
+\toprule
+Object & Meaning\\
+\midrule
+ridge\_cv\$fit.preval & 79 rows x 100 penalty columns\\
+ridge\_index & Selected column: 45\\
+ridge\_cv\_pred & 79 aligned held-out predictions\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Used next.} I compare those 79 entries with the matching
+\texttt{y\_train} values. Taking \texttt{ridge\_cv\_pred{[}1{]}} as an
+example gives 86.863202 s for the 2023 lap whose observed time is 90.471
+s. The table below shows why replacing this with a full-training fitted
+value would change the validation calculation.
+
+\begin{table}[H]
+
+\caption{\label{tab:prediction-kind-table}2023 lap 5: observed time is 90.471 s. All predictions are in seconds.}
+\centering
+\begin{tabular}[t]{lrr}
+\toprule
+Method & Full-training prediction & Held-out prediction\\
+\midrule
+Mean baseline & 86.120 & 85.768\\
+OLS & 88.158 & 86.997\\
+Ridge & 87.435 & 86.863\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{5. Pool lap errors before taking the square
+root}\label{pool-lap-errors-before-taking-the-square-root}
+
+For group \(g\), let \(n_g\) be its number of held-out laps and let
+\(\widehat y_i^{(-g)}(\lambda)\) be a prediction from the other groups.
+Then \[
+M_g(\lambda)=\frac1{n_g}\sum_{i\in g}
+(y_i-\widehat y_i^{(-g)}(\lambda))^2,\qquad
+\operatorname{CV\!-\!MSE}(\lambda)
+=\sum_{g=1}^{6}\frac{n_g}{79}M_g(\lambda).
+\] This equals the average of all 79 held-out squared errors. It gives
+each lap the same weight, so a 23-lap group contributes more than a
+seven-lap group. It is not the unweighted mean of six group MSEs.
+
+\begin{table}[H]
+
+\caption{\label{tab:fold-mse-table}Fold losses at the fixed selected penalty, calculated from the saved predictions.}
+\centering
+\begin{tabular}[t]{rlrr}
+\toprule
+Fold & Group & Laps & Ridge MSE\\
+\midrule
+1 & 2023\_1 & 7 & 9.671732\\
+2 & 2024\_1 & 23 & 3.935331\\
+3 & 2023\_2 & 8 & 4.800888\\
+4 & 2023\_3 & 14 & 0.181994\\
+5 & 2023\_4 & 13 & 0.355379\\
+\addlinespace
+6 & 2024\_4 & 14 & 2.889983\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The weighted result is \textbf{3.091765293 s\(^{2}\)}. Taking its square
+root gives \textbf{1.758342 s}. In contrast, the unweighted fold mean
+would be \textbf{3.639218 s\(^{2}\)}. Likewise, averaging six fold RMSEs
+is not the same operation as taking the square root of the pooled MSE.
+
+\textbf{Source: analysis.R, lines 305-312.}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Define two prediction{-}error measures}
+\NormalTok{rmse }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(actual, predicted) \{}
+  \FunctionTok{sqrt}\NormalTok{(}\FunctionTok{mean}\NormalTok{((actual }\SpecialCharTok{{-}}\NormalTok{ predicted)}\SpecialCharTok{\^{}}\DecValTok{2}\NormalTok{))}
+\NormalTok{\}}
+
+\NormalTok{mae }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(actual, predicted) \{}
+  \FunctionTok{mean}\NormalTok{(}\FunctionTok{abs}\NormalTok{(actual }\SpecialCharTok{{-}}\NormalTok{ predicted))}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\textbf{Function inputs and output.}
+\texttt{rmse(y\_train,\ ridge\_cv\_pred)} takes 79 observed times and 79
+predictions in the same order. Subtracting them produces 79 signed
+errors; squaring, averaging, and taking the square root produces one
+RMSE in seconds. \texttt{mae()} takes the same aligned pairs and returns
+one mean absolute error. Neither function fits coefficients or makes
+predictions. The three method rows below come from passing each method's
+held-out vector to these same functions.
+
+\begin{table}[H]
+
+\caption{\label{tab:cv-results-table}The three methods checked on the same held-out development laps.}
+\centering
+\begin{tabular}[t]{lrr}
+\toprule
+Method & CV RMSE (s) & CV MAE (s)\\
+\midrule
+Mean baseline & 2.097 & 1.666\\
+OLS & 1.953 & 1.686\\
+Ridge & 1.758 & 1.484\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ridge's penalty was chosen using this CV curve, so its minimum is a
+tuning result. It is not an unbiased final test score. The saved CSV
+calculations reproduce the selected \texttt{ridge\_cv\$cvm} value to
+numerical precision.
+
+\section{Development-code map and
+references}\label{development-code-map-and-references}
+
+The canonical script has 507 lines in this version. The second guide
+continues with the fixed 2025 predictions, the two error measures, and
+diagnostics.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Calculation & analysis.R lines \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Training-table checks and compound indicator & 149-159 \\
+Full-training OLS & 161-168 \\
+Year-and-stint groups; raw predictors & 215-245 \\
+Ridge cross-validation & 248-273 \\
+Complete baseline/OLS held-out loop & 276-298 \\
+Selected ridge held-out column & 300-303 \\
+Error functions and validation comparison & 305-329 \\
+Manual scaling and ridge coefficient check & 332-372 \\
+\end{longtable}
+}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{{[}C3{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/152669031}{Lab
+  3: Simulation and Multiple Regression}.
+\item
+  \textbf{{[}C6{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/153298884}{Lab
+  6: Manual K-Fold Cross Validation}, with the
+  \href{https://wsu.instructure.com/courses/1911666/files/153298912}{Week
+  6 notes}.
+\item
+  \textbf{{[}C7{]}} STAT 435, Fall 2026.
+  \href{https://wsu.instructure.com/courses/1911666/files/153298899}{Lab
+  7: High-Dimensional Regression, Lasso and Ridge}.
+\item
+  \textbf{{[}R1{]}} R Core Team.
+  \href{https://stat.ethz.ch/R-manual/R-patched/library/stats/html/lm.html}{Fitting
+  Linear Models: \texttt{lm()}}.
+\item
+  \textbf{{[}R3{]}} Friedman, J., Hastie, T., and Tibshirani, R.
+  \href{https://glmnet.stanford.edu/reference/cv.glmnet.html}{Cross-validation
+  for glmnet}.
+\item
+  \textbf{{[}R4{]}} Hastie, T., and Tay, K.
+  \href{https://glmnet.stanford.edu/articles/glmnetFamily.html}{The
+  family Argument for glmnet}. The implementation used \texttt{glmnet}
+  5.1.
+\end{itemize}
+
+External documentation accessed December 11, 2026. AI assistance
+supported coding explanations and drafting/editing; the saved
+calculations remain reproducible.
+
+\end{document}

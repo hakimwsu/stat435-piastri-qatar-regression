@@ -1,0 +1,946 @@
+---
+title: "OLS and Ridge Regression for Oscar Piastri's Qatar Lap Times"
+author: "Hakim Nizam"
+date: "December 11, 2026"
+output:
+  pdf_document:
+    latex_engine: pdflatex
+    keep_tex: true
+    number_sections: true
+  html_document:
+    toc: false
+fontsize: 11pt
+geometry: margin=1in
+linkcolor: blue
+urlcolor: blue
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{float}
+  - \fvset{samepage=true}
+  - \linespread{1.05}
+  - \renewcommand{\topfraction}{0.9}
+  - \renewcommand{\textfraction}{0.1}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                     fig.align = "center", out.width = "93%", fig.pos = "H")
+report_table <- function(x, ...) {
+  if (knitr::is_latex_output()) {
+    knitr::kable(x, format = "latex", longtable = FALSE, position = "H", ...)
+  } else {
+    knitr::kable(x, format = "html", ...)
+  }
+}
+cv_results <- read.csv("results/validation_results.csv")
+test_results <- read.csv("results/historical_2025_results.csv")
+coefficient_check <- read.csv("results/coefficient_check.csv")
+svd_summary <- read.csv("results/svd_shrinkage.csv")
+data_summary <- read.csv("results/data_summary.csv")
+year_bias <- read.csv("results/training_year_bias.csv")
+run_metadata <- read.csv("results/run_metadata.csv")
+evaluation_predictions <- read.csv("results/historical_2025_predictions.csv")
+lambda_best <- as.numeric(run_metadata$Value[run_metadata$Item == "Selected_lambda"])
+by_stint <- do.call(rbind, lapply(split(evaluation_predictions, evaluation_predictions$Stint), function(d) {
+  data.frame(Stint = d$Stint[1], Compound = d$Compound[1], Laps = nrow(d),
+    Mean = sqrt(mean((d$LapTime - d$Mean_baseline)^2)),
+    OLS = sqrt(mean((d$LapTime - d$OLS)^2)),
+    Ridge = sqrt(mean((d$LapTime - d$Ridge)^2)))
+}))
+```
+
+# Question and motivation
+
+My MATH 420 project used Formula 1 data from four race venues: Sao Paulo,
+Las Vegas, Qatar, and Abu Dhabi. For STAT 435, I narrowed the focus to
+Oscar Piastri's Qatar Grand Prix laps from 2023 to 2025.
+
+My three predictors do not account for differences between circuits, so
+keeping Qatar fixed gives me a focused model comparison. Year, stint,
+and tyre conditions can still vary within Qatar. I ask whether lap number,
+recorded tyre age, and compound improve prediction over a simple average,
+and whether ridge predicts more accurately than ordinary least squares.
+I use root mean squared error (RMSE) as the primary accuracy measure,
+with mean absolute error (MAE) as a second check.
+
+I wanted to build on what I learned in MATH 300 as well, where I used proofs
+and singular value decomposition (SVD) to understand how a method works.
+Here, I use the mathematics to explain ridge and check its implementation,
+and I use validation and historical evaluation to assess prediction accuracy.
+My goal is to understand how the data, the code, and the mathematics fit
+together while learning more about the statistical methods used in data science.
+
+# Data and prediction scope
+
+I used OpenF1 data archived for my MATH 420 project (Nizam, 2026). Each observation is one
+recorded race lap for Oscar Piastri, driver 81, at Qatar. The response is lap
+time in seconds. The predictors are race lap number, the recorded tyre-age
+counter, and tyre compound. The archive contains 57 recorded laps in each year.
+After screening, 79 laps from 2023-2024 support model development and 47 laps
+from 2025 support historical evaluation (Table \ref{tab:data-table}).
+
+```{r data-table}
+report_table(data_summary, booktabs = TRUE,
+             caption = "Recorded and eligible laps in the archived Qatar race sessions.")
+```
+
+OpenF1 is an unofficial public data source. Its documentation describes the lap,
+stint, weather, and race-control records (OpenF1, n.d.). I imported the archived
+JSON into R with \texttt{jsonlite::fromJSON()} (Ooms, 2014). The archive was retrieved on November
+27, 2026, at 04:35 UTC, equivalent to November 26 at 20:35 PST. The archived
+tyre-age counter is calculated from the stint-start tyre age and the lap's
+position within that stint. Because I had already examined the archive and
+2025 race for MATH 420, I treat 2025 as previously explored historical
+evaluation data. Recorded lap durations,
+rather than the earlier project's predictions, are the response in this analysis.
+
+I reused the archive's initial eligibility flags across all three years (Nizam, 2026). The
+screen required positive measured duration, complete sector times agreeing with
+the lap time within 0.02 seconds, and a known slick compound. It excluded
+standing-start, pit, and deleted laps, along with laps overlapping recorded
+caution intervals with a one-second boundary buffer. Matched weather records
+had to show no reported rainfall. All retained laps used MEDIUM or HARD tyres.
+These tolerances are archive decisions, not OpenF1 recommendations. Recorded
+weather and flag checks cannot guarantee a dry track or traffic-free lap.
+
+The task is therefore conditional prediction of screened historical laps using
+recorded tyre information. It does not assess a system that forecasts an entire
+race before the tyre strategy and interruptions are known.
+
+\newpage
+
+## Why these predictors, and what values do they cover?
+
+I chose these inputs to represent three parts of the archived race data:
+
+- **Lap number** describes where the observation falls in the race.
+- **Tyre age** describes the recorded age of the tyre set on that lap.
+- **Compound** distinguishes HARD from MEDIUM, using \texttt{Hard = 1}
+  and \texttt{Hard = 0} respectively.
+
+OLS and ridge receive the same predictors. That makes their comparison
+about regularization, without changing the input information between models.
+I also check their ranges before interpreting the historical predictions:
+
+```{r predictor-range-code, eval=FALSE, echo=TRUE}
+predictor_names <- c("LapNumber", "TyreLife", "Hard")
+sapply(qatar_train[predictor_names], range)
+sapply(qatar_test[predictor_names], range)
+```
+
+\texttt{range()} returns a column's minimum and maximum.
+\texttt{sapply()} repeats that calculation for each selected predictor.
+The results can be read as follows:
+
+```{r predictor-range-table}
+coverage_development <- read.csv("results/validation_predictions.csv")
+coverage_names <- c("LapNumber", "TyreLife", "Hard")
+range_label <- function(v) paste(range(v), collapse = " to ")
+coverage_table <- data.frame(
+  Predictor = c("Race lap number", "Recorded tyre age", "HARD indicator"),
+  Development = vapply(coverage_development[coverage_names], range_label, character(1)),
+  Historical_2025 = vapply(evaluation_predictions[coverage_names], range_label, character(1))
+)
+report_table(coverage_table, row.names = FALSE, booktabs = TRUE,
+  col.names = c("Predictor", "Development: 2023-2024", "Historical evaluation: 2025"),
+  caption = "Ranges of the fixed model inputs. The HARD indicator takes only 0 or 1.")
+```
+
+**What this tells me.** The 2025 tyre ages and both compounds are within
+the observed development ranges. However, three evaluation laps---2, 3,
+and 4---have lap numbers below the development minimum of 5. Their
+predictions therefore extrapolate along that input. Being inside separate
+predictor ranges would not guarantee that every joint combination is
+well represented. I keep all 47 screened evaluation laps; this descriptive
+check does not change or retune the models.
+
+\newpage
+
+# Implementing three prediction rules in R
+
+I compare two linear regression models, OLS and ridge, with a mean
+baseline. They predict lap time in seconds. The algebra and SVD check
+ridge; later sections compare prediction accuracy.
+
+## Ordinary least squares and the mean baseline
+
+The baseline returns the training average. OLS, or ordinary least squares,
+uses the three predictors and minimizes the sum of squared residuals
+(observed minus predicted times). Following STAT 435 Lab 3 [C3], its equation is:
+\[
+y_i=\beta_0+\beta_1\operatorname{LapNumber}_i+
+\beta_2\operatorname{TyreLife}_i+\beta_3\operatorname{Hard}_i+\varepsilon_i,
+\]
+where \(\operatorname{Hard}_i=1\) for HARD and 0 for MEDIUM tyres. MEDIUM is
+the reference compound. Writing the design matrix as \(X\), the fitting rule is
+\[
+\hat\beta_{\mathrm{OLS}}=\underset{\beta}{\operatorname{argmin}}
+\lVert y-X\beta\rVert^2.
+\]
+Here, \(X\) has 79 rows and four columns, including the intercept. I give R
+the 79 development laps in \texttt{qatar\_train} (\texttt{analysis.R}, lines 161-168):
+
+```{r ols-code, eval=FALSE, echo=TRUE}
+ols_model <- lm(LapTime ~ LapNumber + TyreLife + Hard,
+                data = qatar_train)
+```
+
+\texttt{LapTime} before `~` tells R what to predict; the three terms after it
+tell R which columns to use. R estimates four coefficients, including its
+default intercept, and saves the fit as \texttt{ols\_model}. This object holds
+the coefficients and fitted times used later by \texttt{predict()} and
+\texttt{residuals()} (R Core Team, n.d., \textit{lm}). The slopes in Table \ref{tab:coefficient-table}
+give changes in predicted seconds for one-unit predictor changes, holding the
+others fixed. The intercept represents MEDIUM tyres at lap zero and tyre age
+zero, outside the observed laps. These are conditional associations. The
+baseline instead uses only the fitting rows' mean, including during validation.
+
+## Ridge regression and scaling
+
+Ridge penalizes coefficient size to test whether shrinkage improves
+prediction over OLS (Lab 7 [C7]; James et al., 2021, Chapter 6). I standardized all three
+predictors, including the binary indicator, using the fitting rows. For a fitting
+set with \(n\) observations, define
+\[
+\mu_j=\frac1n\sum_i x_{ij},\qquad
+a_j=\sqrt{\frac1n\sum_i(x_{ij}-\mu_j)^2},\qquad
+Z_{ij}=\frac{x_{ij}-\mu_j}{a_j},\quad y_c=y-\bar y\mathbf1.
+\]
+Scaling makes the penalty operate on comparable predictor scales. The criterion is
+\[
+L(b)=\frac{1}{2n}\lVert y_c-Zb\rVert^2+
+\frac{\lambda}{2}\lVert b\rVert^2.
+\]
+Larger \(\lambda\) means a stronger penalty. In \texttt{glmnet},
+\texttt{alpha = 0} selects ridge, while \texttt{family = gaussian()} selects
+the continuous-response fitting rule. The intercept stays unpenalized and
+the predictors are standardized (Hastie et al., 2026; Hastie and Tay, 2026).
+With these settings, the package fit matches the manual ridge criterion
+above (Friedman et al., 2010; Tay et al., 2023).
+
+## Why the ridge solution is unique
+
+Differentiating the criterion and setting its gradient to zero gives
+\[
+\nabla L(b)=\frac1n Z^\mathsf T(Zb-y_c)+\lambda b=0,
+\qquad (Z^\mathsf TZ+n\lambda I)\hat b=Z^\mathsf Ty_c.
+\]
+For any nonzero vector \(v\), with \(\lambda>0\),
+\[
+v^\mathsf T(Z^\mathsf TZ+n\lambda I)v
+=\lVert Zv\rVert^2+n\lambda\lVert v\rVert^2>0.
+\]
+Thus the matrix is positive definite and invertible. The Hessian is also positive
+definite, so the stationary point is the unique global minimum:
+\[
+\hat b_\lambda=(Z^\mathsf TZ+n\lambda I)^{-1}Z^\mathsf Ty_c.
+\]
+This proves a property of the fitting method, not a guarantee of better prediction.
+It is the standard ridge argument with the normalization stated explicitly.
+Hastie's (2020) unnormalized penalty parameter corresponds to \(n\lambda\) here.
+
+To check the package fit, I solve these equations myself in R.
+\texttt{Z\_train} is the standardized \(79\times3\) matrix \(Z\), and
+\texttt{y\_centered} contains the 79 lap times after subtracting their mean.
+\texttt{n\_train} is 79 and \texttt{lambda\_best} is the selected penalty
+(\texttt{analysis.R}, lines 347-357):
+
+```{r manual-ridge-code, eval=FALSE, echo=TRUE}
+b_ridge <- solve(
+  crossprod(Z_train) +
+    n_train * lambda_best * diag(ncol(Z_train)),
+  crossprod(Z_train, y_centered)
+)
+ridge_slopes <- as.numeric(b_ridge) / x_sd
+ridge_intercept <- mean(y_train) - sum(x_mean * ridge_slopes)
+```
+
+The first argument of \texttt{solve()} builds the \(3\times3\) matrix
+\(Z^\mathsf TZ+n\lambda I\); the second builds \(Z^\mathsf Ty_c\).
+Solving this system returns three standardized slopes in \texttt{b\_ridge}
+(R Core Team, n.d., \textit{solve}). Dividing by the saved scales
+\texttt{x\_sd} changes them back to original units: \(\beta_j=b_j/a_j\).
+The last line uses the saved means \texttt{x\_mean} to restore the intercept,
+\(\beta_0=\bar y-\sum_j\mu_j\beta_j\). Table \ref{tab:coefficient-table} therefore uses original
+predictor units. This checks the full 79-lap fit; validation fits learn their
+own scales. The maximum coefficient difference from \texttt{glmnet},
+\(4.21\times10^{-7}\), shows numerical agreement.
+
+```{r coefficient-table}
+report_table(coefficient_check[, c("Term", "OLS", "Ridge_glmnet")],
+             col.names = c("Term", "OLS", "Ridge"), digits = 5,
+             booktabs = TRUE, caption = "Coefficients in original predictor units.")
+```
+
+## Reading ridge through the SVD
+
+This connects to my MATH 300 work. The thin SVD \(Z=UDV^\mathsf T\)
+describes three orthogonal combinations of the standardized predictors.
+\(V\) describes those combinations, \(U\) their patterns across the lap
+rows, and \(D\) their singular values. Since \(Z^\mathsf TZ=VD^2V^\mathsf T\),
+substitution into ridge gives
+\[
+\hat b_\lambda=V\operatorname{diag}\!\left(
+\frac{d_j}{d_j^2+n\lambda}\right)U^\mathsf Ty_c.
+\]
+OLS uses \(1/d_j\) in each nonzero singular direction. Ridge therefore retains
+the fraction \(\rho_j=d_j^2/(d_j^2+n\lambda)\) of that component. Smaller
+singular-value directions receive stronger shrinkage (Hastie, 2020).
+Here \(U^\mathsf Ty_c\) measures how the centered times align with the lap
+patterns. I calculate the three retained fractions in R
+(\texttt{analysis.R}, lines 472-477; R Core Team, n.d., \textit{svd}):
+
+```{r svd-code, eval=FALSE, echo=TRUE}
+svd_train <- svd(Z_train)
+shrinkage <- svd_train$d^2 /
+  (svd_train$d^2 + n_train * lambda_best)
+```
+
+\texttt{svd\_train\$d} returns the three singular values. The next expression
+applies \(d_j^2/(d_j^2+n\lambda)\) to each one, producing the three numbers
+in Table \ref{tab:svd-table}. For example, direction 1 retains approximately
+\(147.24/(147.24+61.17)=0.707\). This uses the penalty already selected by
+validation; it does not tune another model.
+
+```{r svd-table}
+report_table(svd_summary,
+             col.names = c("Direction", "Singular value", "OLS fraction retained"),
+             digits = 3, booktabs = TRUE, caption = "Shrinkage in standardized SVD directions.")
+```
+
+The retained fractions are about 0.707, 0.562, and 0.155. Direction 3 is shrunk
+most strongly. Each direction combines predictors; these numbers are not
+individual-feature weights or variance-explained percentages. All singular
+values are positive, and their largest-to-smallest ratio is about 3.626.
+The current matrix is full rank. I use the SVD to explain the observed shrinkage,
+without claiming that this dataset has a severe numerical conditioning problem.
+
+\newpage
+
+# Choosing ridge's penalty with grouped validation
+
+## Keep each year-and-stint group together
+
+With the 2023-2024 laps, I choose ridge's penalty and compare the three
+rules. R omits each year-and-stint group, fits the remaining groups,
+and predicts the omitted laps, keeping related laps together
+(Lab 6 [C6]; Roberts et al., 2017). This returns one selected penalty
+and 79 held-out predictions per method. Section 5 applies the fixed
+rules to 2025.
+
+```{r s4-group-code, eval=FALSE, echo=TRUE}
+qatar_train$Group <- interaction(
+  qatar_train$Year, qatar_train$Stint, sep = "_", drop = TRUE)
+fold_id <- as.integer(qatar_train$Group)
+table(fold_id)
+```
+
+The first two lines join the year and stint into a label such as
+`2023_1`. That label differs from `2024_1`, even though both refer to a
+first stint. The third line gives every lap in a group the same integer
+fold label. The last line counts the laps assigned to each fold.
+
+```{r s4-group-output}
+section4_groups <- read.csv("results/validation_group_sizes.csv")
+section4_validation <- read.csv("results/validation_predictions.csv")
+section4_metadata <- read.csv("results/run_metadata.csv")
+section4_lambda <- as.numeric(section4_metadata$Value[
+  section4_metadata$Item == "Selected_lambda"])
+section4_group_table <- data.frame(
+  Fold = seq_len(nrow(section4_groups)),
+  Group = section4_groups$Var1,
+  Held_out = section4_groups$Freq,
+  Fitting = nrow(section4_validation) - section4_groups$Freq
+)
+report_table(section4_group_table, row.names = FALSE, booktabs = TRUE,
+  col.names = c("Fold", "Year/stint", "Held-out laps", "Fitting laps"),
+  caption = "The six development groups and the laps available in each round.")
+```
+
+These are six groups within two race years, with 79 laps altogether. A fold
+number identifies a group; it is not an extra predictor and its numeric
+order does not give a time ordering. No lap is randomly moved between
+groups.
+
+I use the same omitted group for the baseline, OLS, and ridge. This makes
+their errors comparable: each method must predict the same laps without
+using those laps' outcomes to fit its coefficients or training mean. After
+all six rounds, every development lap has one such held-out prediction.
+The next page follows the first round before introducing the overall score.
+
+\newpage
+
+## Follow one validation round
+
+For the first round, I set aside the seven laps in `2023_1`. That leaves
+72 laps for fitting. The following excerpt shows the OLS fit and prediction
+for that one round; the full script repeats it for each fold.
+
+```{r s4-one-round-code, eval=FALSE, echo=TRUE}
+held_out <- fold_id == 1
+fold_ols <- lm(
+  LapTime ~ LapNumber + TyreLife + Hard,
+  data = qatar_train[!held_out, ])
+fold_predictions <- predict(
+  fold_ols, newdata = qatar_train[held_out, ])
+```
+
+`held_out` is a 79-value logical vector: seven entries are `TRUE` and
+72 are `FALSE`. The `!` reverses that selection, so `lm()` receives the
+other 72 rows. It estimates an intercept and three slopes from those rows.
+`predict()` then applies that fitted equation to the seven omitted
+predictor rows and returns seven times in `fold_predictions`. In the
+complete validation loop, those predictions are written back into their
+original positions in `ols_cv_pred` before the next round.
+
+```{r s4-one-round-output}
+section4_first <- head(section4_validation[
+  section4_validation$Fold == 1, ], 3)
+section4_first_table <- data.frame(
+  Lap = section4_first$LapNumber,
+  Observed = section4_first$LapTime,
+  OLS = section4_first$OLS,
+  Error = section4_first$LapTime - section4_first$OLS
+)
+report_table(section4_first_table, row.names = FALSE, digits = 3,
+  booktabs = TRUE,
+  col.names = c("Race lap", "Observed (s)", "Held-out OLS (s)", "Error (s)"),
+  caption = "The first three predictions from the seven-lap omitted group.")
+```
+
+For lap 5, the model predicts 86.997 seconds and the observed time is
+90.471 seconds. The error is therefore
+\(90.471-86.997=+3.474\) seconds after rounding. The positive sign means
+the observed lap took longer than predicted. This is a held-out prediction
+error: the model was fitted without that lap or the other six laps in its
+group. The prediction comes from the 72-lap fit, rather than the full
+79-lap OLS model.
+
+The baseline makes seven identical predictions in this round: the mean of
+the other 72 observed times, 85.768403 seconds. It does not use the mean of
+all 79. Ridge uses the same 72 fitting rows for this round and learns its
+predictor means and scales from those rows. It then reuses those scales on
+the seven omitted predictor rows. I pass raw predictors to ridge rather
+than standardizing all 79 rows before validation.
+
+The fitting checks retained both compounds and a full-rank four-column
+OLS design in every round. Thus each OLS fold could estimate the intercept
+and all three slopes. The omitted responses are used afterward to score
+predictions, not to choose a fold's scales or coefficients.
+
+\newpage
+
+## Select the ridge penalty
+
+Ridge also needs a penalty strength, \(\lambda\). I try 100 values from
+1000 down to 0.0001, created by
+`lambda_grid <- 10^seq(3, -4, length.out = 100)`. For each omitted
+group, R fits ridge at every candidate penalty on the remaining rows and predicts that
+group at each candidate penalty. I choose the penalty with the lowest
+pooled held-out mean squared error, following the ridge and validation
+ideas in Lab 7 [C7].
+
+```{r s4-ridge-input-table}
+report_table(data.frame(
+  Input = c("x_train", "y_train", "fold_id", "lambda_grid"),
+  Contains = c("79 rows x 3 raw predictors", "79 matching observed lap times",
+    "79 labels identifying six whole groups", "100 candidate penalty values")
+), row.names = FALSE, booktabs = TRUE,
+  caption = "The four data inputs to ridge validation.")
+```
+
+```{r s4-ridge-call, eval=FALSE, echo=TRUE}
+ridge_cv <- cv.glmnet(
+  x = x_train, y = y_train,
+  family = gaussian(), alpha = 0,
+  lambda = lambda_grid, foldid = fold_id,
+  type.measure = "mse", standardize = TRUE,
+  intercept = TRUE, grouped = TRUE,
+  keep = TRUE
+)
+```
+
+The call uses the ridge, Gaussian-response, and unpenalized-intercept
+settings explained in Section 3. `standardize = TRUE` learns scales within
+each fitting fold. `foldid` supplies the group membership shown earlier.
+`grouped = TRUE` summarizes fold losses and their descriptive error bars;
+it does not create the groups. `keep = TRUE` saves the held-out
+predictions so I can examine and score them afterward (Friedman et al.,
+n.d., \textit{cv.glmnet}). No 2025 outcomes enter these inputs.
+
+The result, `ridge_cv`, contains validation results and the fit on all 79
+development laps. It is not itself a vector of predicted lap times. To see which penalty
+the minimum-error rule selected, I request:
+
+```{r s4-selected-lambda-code, eval=FALSE, echo=TRUE}
+ridge_cv$lambda.min
+```
+
+```{r s4-selected-lambda-output}
+print(section4_lambda, digits = 7)
+```
+
+The selected value is \(\lambda=0.7742637\), inside the supplied range.
+`lambda.min` means the penalty giving the minimum validation MSE; it
+does not mean the smallest penalty in the grid. R has now made the tuning
+choice. The next step is to retrieve that choice's held-out predictions
+and calculate the error measures in seconds.
+
+\newpage
+
+## Pool the held-out prediction errors
+
+I retrieve the prediction column corresponding to the selected penalty:
+
+```{r s4-selected-predictions-code, eval=FALSE, echo=TRUE}
+ridge_index <- match(ridge_cv$lambda.min, ridge_cv$lambda)
+ridge_cv_pred <- ridge_cv$fit.preval[, ridge_index]
+```
+
+`fit.preval` stores held-out predictions at each candidate penalty.
+`match()` finds the selected column, and the next line extracts its 79
+predictions in the original lap order. The first seven come from the
+72-row fit followed earlier. Each of the others also omits its own group.
+These are held-out predictions, not fitted values from the full 79-lap model.
+
+For each lap, I subtract its held-out prediction from its observed time.
+Writing that error as \(e_i(\lambda)\), the overall score is
+\[
+\operatorname{CV\!-\!MSE}(\lambda)
+=\frac{1}{79}\sum_{i=1}^{79}e_i(\lambda)^2,
+\qquad
+\operatorname{CV\!-\!RMSE}(\lambda)
+=\sqrt{\operatorname{CV\!-\!MSE}(\lambda)}.
+\]
+
+Every lap contributes one squared error. This gives a group with 23 laps
+weight \(23/79\), while the seven-lap group receives weight \(7/79\).
+Equivalently, I weight each group's MSE by its share of the 79 laps. I do
+not take an equally weighted average of the six group MSEs or average six
+separate RMSEs.
+
+The R calculations reduce the same 79 observed-minus-predicted
+differences to one RMSE and one MAE:
+
+```{r cv-score-calculation, eval=FALSE, echo=TRUE}
+ridge_cv_rmse <- sqrt(mean((y_train - ridge_cv_pred)^2))
+ridge_cv_mae <- mean(abs(y_train - ridge_cv_pred))
+```
+
+```{r s4-cv-score-table}
+section4_cv_results <- read.csv("results/validation_results.csv")
+section4_pooled_mse <- mean((section4_validation$LapTime -
+  section4_validation$Ridge)^2)
+report_table(section4_cv_results, row.names = FALSE, digits = 3,
+  booktabs = TRUE,
+  col.names = c("Method", "CV RMSE (s)", "CV MAE (s)"),
+  caption = "All three methods checked on the same 79 held-out development laps.")
+```
+
+Ridge's pooled MSE is
+\(\text{`r formatC(section4_pooled_mse, format = "f", digits = 9)`}\)
+seconds squared, giving a CV RMSE of
+\(\text{`r formatC(sqrt(section4_pooled_mse), format = "f", digits = 6)`}\)
+seconds. The comparison uses each method's held-out predictions from
+the same six rounds.
+
+Ridge has the lowest RMSE and MAE in this development check. However, I
+used these errors to select its penalty, so the minimum is an optimistic
+tuning estimate rather than an unbiased final evaluation. Also, holding
+out a stint still leaves other stints from the same two race years in the
+fitting data. The six groups do not represent six independent races or
+establish performance in a new year. I use this step to choose the ridge
+penalty, then keep that choice fixed for the historical 2025 comparison.
+
+
+\newpage
+
+# Evaluating predictions on the 2025 lap times
+
+Here I compare OLS, ridge, and the training average on the 47 eligible
+2025 laps. All three final rules use all 79 development laps; ridge
+keeps the penalty selected in Section 4.
+
+I fixed the screening, predictors, scaling, penalty grid, selection rule,
+and error measures before calculating these 2025 errors. The archive was
+already explored for MATH 420, so this is historical evaluation, rather
+than a new prospective experiment.
+
+## What does R receive, and what does it predict?
+
+The evaluation table, \texttt{qatar\_test}, has one row for each of the 47
+laps. OLS reads its named predictor columns. Ridge receives the same 47
+rows through \texttt{x\_test}, a matrix whose columns keep the training
+order: lap number, tyre age, and the HARD indicator.
+
+```{r evaluation-code, eval=FALSE, echo=TRUE}
+mean_test_pred <- rep(mean(y_train), length(y_test))
+ols_test_pred <- predict(ols_model, newdata = qatar_test)
+ridge_test_pred <- as.numeric(predict(
+  ridge_cv, newx = x_test, s = "lambda.min"
+))
+```
+
+The first line repeats the development mean 47 times. The next two apply
+the saved OLS and selected ridge fits to each evaluation row.
+
+Each output contains **47 predicted times in seconds**, aligned row by
+row with the observed times in \texttt{y\_test}. The calls use only the
+recorded predictors and do not estimate coefficients from the 2025 lap
+times.^[R Core Team, n.d., \textit{predict.lm}; Friedman et al.,
+n.d., \textit{predict.cv.glmnet}.]
+
+```{r evaluation-example-setup, include=FALSE}
+example_2025 <- evaluation_predictions[evaluation_predictions$LapNumber == 2, ]
+example_predictions <- data.frame(
+  Method = c("Mean baseline", "OLS", "Ridge"),
+  Predicted_seconds = c(example_2025$Mean_baseline, example_2025$OLS,
+                        example_2025$Ridge)
+)
+example_predictions$Error_seconds <- example_2025$LapTime -
+  example_predictions$Predicted_seconds
+example_predictions$Predicted_seconds <- formatC(
+  example_predictions$Predicted_seconds, format = "f", digits = 6)
+example_predictions$Error_seconds <- formatC(
+  example_predictions$Error_seconds, format = "f", digits = 6)
+ridge_sse_example <- sum((evaluation_predictions$LapTime -
+                          evaluation_predictions$Ridge)^2)
+ridge_sae_example <- sum(abs(evaluation_predictions$LapTime -
+                             evaluation_predictions$Ridge))
+```
+
+## One actual lap makes the prediction easier to read
+
+The first eligible 2025 observation is lap 2. Its tyre age is 2 and its
+compound is MEDIUM, so \texttt{Hard = 0}. Its recorded time is
+**87.150 seconds**. The models produce the following predictions:
+
+```{r one-lap-predictions}
+report_table(example_predictions, digits = 6, row.names = FALSE,
+  align = c("l", "r", "r"),
+  col.names = c("Method", "Predicted time (s)", "Observed minus predicted (s)"),
+  booktabs = TRUE,
+  caption = "One evaluation example: the observed time for 2025 lap 2 is 87.150 seconds.")
+```
+
+For ridge, the error is
+\[
+87.150-87.986834=-0.836834\ \text{seconds}.
+\]
+The negative sign means the prediction was too slow: ridge predicted a
+longer lap than the one recorded. This is one lap's error. The overall
+comparison summarizes errors across all 47 laps.
+
+\newpage
+
+## What do the predictions look like across the race?
+
+The one-lap example shows how to read an individual prediction. I now
+plot the same fixed prediction vectors across all 47 eligible 2025 laps.
+This connects the numerical outputs to the race itself.
+
+```{r prediction-trajectory, out.width="90%", fig.cap="Recorded 2025 lap times and the three fixed prediction methods. Lines connect predictions only within a stint; gaps do not represent predictions for excluded pit or caution laps."}
+knitr::include_graphics("figures/08_report_2025_predictions.png")
+```
+
+**How I read this graph:**
+
+- **Black points** are the observed lap times. A vertical gap between a
+  point and a model's line is that model's prediction error.
+- **The dashed mean line** stays constant because it uses no lap-level
+  predictors. OLS and ridge vary with the recorded inputs.
+- **The final HARD stint** is well below the past mean. Both regression
+  lines move closer to those laps, while their predictions are often too
+  slow in the MEDIUM stints.
+
+The graph shows where errors occur; the next calculations measure their
+sizes. The plotting code is supplied in
+\texttt{support/draw\_report\_predictions.R}. It draws saved predictions
+and does not fit another model.
+
+\newpage
+
+## How do I turn 47 errors into an accuracy score?
+
+For each lap, I subtract its prediction from its observed time. Writing
+that difference as \(e_i=y_i-\hat y_i\), I use two summaries:
+\[
+\operatorname{RMSE}=\sqrt{\frac1m\sum_{i=1}^{m}e_i^2},
+\qquad
+\operatorname{MAE}=\frac1m\sum_{i=1}^{m}|e_i|,
+\qquad m=47.
+\]
+
+**RMSE is the primary measure.** It squares each error, averages the
+47 squared errors, and takes a square root. Squaring gives large errors
+more influence. **MAE is the secondary measure.** It averages the absolute
+sizes of the errors. Both final scores are in seconds.^[Hyndman and
+Athanasopoulos (2021), Section 5.8.]
+
+The R functions follow those operations directly:
+
+```{r metric-functions, eval=FALSE, echo=TRUE}
+rmse <- function(actual, predicted) {
+  sqrt(mean((actual - predicted)^2))
+}
+
+mae <- function(actual, predicted) {
+  mean(abs(actual - predicted))
+}
+```
+
+Both functions receive two vectors with matching rows. Here,
+\texttt{actual} contains 47 observed times and \texttt{predicted} contains
+47 predictions from one model. R subtracts them row by row. The remaining
+operations reduce those 47 differences to **one score**.
+
+For ridge, the calculation is:
+
+```{r ridge-score-calls, eval=FALSE, echo=TRUE}
+rmse(y_test, ridge_test_pred)
+mae(y_test, ridge_test_pred)
+```
+
+```{r ridge-score-output, echo=FALSE}
+cat(sprintf("RMSE: %.6f seconds\nMAE:  %.6f seconds\n",
+            sqrt(ridge_sse_example / 47), ridge_sae_example / 47))
+```
+
+I can also check the arithmetic directly. Ridge's squared errors sum to
+\(\text{`r formatC(ridge_sse_example, format='f', digits=6)`}\) seconds squared,
+so its RMSE is \(\sqrt{114.273449/47}=1.559279\) seconds. Its absolute
+errors sum to
+\(\text{`r formatC(ridge_sae_example, format='f', digits=6)`}\) seconds,
+giving \(67.704237/47=1.440516\) seconds for MAE.
+
+These are prediction-error summaries, not standard errors of estimated
+coefficients. The same two calculations are applied to all three models.
+
+\newpage
+
+## Which method predicts the 2025 laps best overall?
+
+This table answers the main question: did the three-predictor rules beat
+the training average on the 2025 laps? Each method predicts the same 47
+laps. Lower RMSE or MAE means smaller errors under that measure.
+
+```{r evaluation-table}
+report_table(test_results, col.names = c("Method", "RMSE (s)", "MAE (s)"),
+  digits = 3, booktabs = TRUE,
+  caption = "Historical evaluation on the 47 eligible 2025 laps.")
+```
+
+**What I notice in the results:**
+
+- **Ridge has the lowest RMSE: 1.559 seconds.** It is 0.207 seconds below
+  OLS (about 11.72%) and 0.097 seconds below the mean baseline (about 5.87%).
+- **The mean baseline has the lowest MAE: 1.377 seconds.** Ridge's MAE
+  is 1.441 seconds, about 0.063 seconds worse.
+- **OLS loses to the baseline on both measures.** Using predictors did
+  not automatically improve accuracy in this historical comparison.
+
+**Answer to my question.** Using the three predictors with ridge improves
+RMSE over the training average in this comparison. OLS is worse than the
+baseline on both measures, and the baseline has the lowest MAE. The
+improvement depends on the fitting rule and the error measure.
+
+## Why can RMSE and MAE favor different methods?
+
+The two scores place different emphasis on the sizes of the errors.
+Ridge can lose by a small amount on many laps and still improve RMSE if
+it reduces sufficiently large errors on other laps.
+
+That is what the fixed predictions show here. The mean baseline has the
+smaller absolute error on **30 of the 47 laps**; ridge wins on the other
+17. However, the baseline's total squared error is 128.964691 seconds
+squared, compared with ridge's 114.273449. Ridge therefore has the lower
+RMSE. For total absolute error, the order reverses: 64.732937 seconds for
+the baseline and 67.704237 for ridge, so the baseline has the lower MAE.
+
+The difference is not a contradiction. The same predictions are being
+judged using two different loss functions. The next breakdown shows
+where the gains and losses occur within the race.
+
+\newpage
+
+## Where in the race does ridge gain or lose accuracy?
+
+I split the fixed 2025 predictions by recorded stint. This is a
+descriptive check of the results already calculated; it is not a new
+selection step or a reason to change the models.
+
+```{r stint-table}
+report_table(by_stint, row.names = FALSE, digits = 3, booktabs = TRUE,
+  caption = "RMSE by 2025 stint. All three method columns are in seconds.")
+```
+
+Ridge loses to the mean baseline in the two MEDIUM stints and gains in
+the final HARD stint. OLS has a lower RMSE than ridge in that final
+stint, even though ridge has the lower RMSE across the whole evaluation.
+The overall ranking therefore does not describe every part of the race.
+
+For a closer view, I compare the two losses on each lap:
+\[
+\begin{aligned}
+\text{absolute-error difference}
+  &=|e_{i,\mathrm{mean}}|-|e_{i,\mathrm{ridge}}|,\\
+\text{squared-error difference}
+  &=e_{i,\mathrm{mean}}^2-e_{i,\mathrm{ridge}}^2.
+\end{aligned}
+\]
+
+A positive difference favors ridge because the baseline's error is
+larger. A negative difference favors the baseline. The figure shows
+ridge's larger squared-error gains late in the race. Those gains outweigh
+its earlier squared-error losses, while the absolute-error gains do not.
+
+```{r loss-figure, out.width="90%", fig.cap="Baseline loss minus ridge loss on the same 2025 lap. Positive differences favor ridge. The panels use different units: seconds above and seconds squared below."}
+knitr::include_graphics("figures/07_report_loss_comparison.png")
+```
+
+Compound, stint, and race stage overlap in these records. The late-race
+pattern does not isolate a causal benefit of HARD tyres. It explains
+the fixed predictions; it was not used to retune them.
+
+\newpage
+
+# Checking what the models leave unexplained
+
+Prediction scores summarize accuracy, but they can hide patterns in the
+errors. Following the diagnostic emphasis of Lab 5 [C5], I check the
+OLS development residuals by year.
+
+## What does the residual code return?
+
+A training residual is an observed time minus its fitted time.
+\texttt{residuals(ols\_model)} returns one difference for each of the
+79 development laps. The year column identifies which race each
+difference belongs to.
+
+```{r residual-code, eval=FALSE, echo=TRUE}
+tapply(residuals(ols_model), qatar_train$Year, mean)
+```
+
+\texttt{tapply()} divides those 79 residuals into the 2023 and 2024
+groups, then calculates the mean within each group. It returns the two
+year averages below.^[R Core Team, n.d., \textit{lm}, \textit{residuals},
+and \textit{tapply}.]
+
+```{r year-bias-table}
+report_table(year_bias, digits = 3, row.names = FALSE,
+  col.names = c("Development year", "Mean OLS residual (s)"),
+  booktabs = TRUE, caption = "OLS training residuals averaged within each year.")
+```
+
+The positive 2023 mean means observed laps were slower than the model
+predicted: OLS underpredicts their times by 0.731 seconds on average.
+The negative 2024 mean means observed laps were faster than predicted:
+OLS overpredicts their times by 0.830 seconds on average.
+
+```{r residual-figure, out.width="90%", fig.cap="OLS development residuals by year. The dashed line marks zero prediction error on the fitting data."}
+knitr::include_graphics("figures/06_report_residuals.png")
+```
+
+An OLS intercept makes the overall mean training residual essentially
+zero. It does not require the mean within every year to be zero. The
+opposite year patterns therefore point to contextual information that
+the pooled three-predictor model does not capture. The plot does not
+identify the cause or prove a particular nonlinear relationship.
+
+## What limits the conclusions?
+
+The negative tyre-age and HARD coefficients are conditional associations
+in selected historical records. They do not prove that older tyres or a
+particular compound physically cause faster laps. Race progression,
+stint, and year are intertwined. Shrinkage changes coefficients, but it
+does not supply missing information about those conditions. Both models
+remain linear in the three predictors; nonlinear alternatives were not
+tested here.
+
+There are only two development races and one historical evaluation
+race. Successive laps and different stints within a race can remain
+dependent. I do not treat the usual \texttt{lm()} p-values as proof of
+substantive effects, or treat 47 laps as 47 independent race replications.
+Prior exposure to 2025 and post-lap screening also limit claims about
+prospective forecasting. More independent races, and checks of which
+predictors are available at the intended prediction time, would
+strengthen a future study.
+
+\newpage
+
+# Conclusion
+
+**My main result.** I compared a training average, OLS, and ridge as ways
+to predict Piastri's screened Qatar lap times. On the 47 laps from 2025,
+ridge had the lowest RMSE: 1.559 seconds, compared with 1.766 for OLS and
+1.656 for the mean baseline. Ridge was best under this primary measure.
+
+**What the comparison shows.** Using the three predictors did not
+automatically improve prediction: OLS lost to the training average on
+both measures. Ridge helped under RMSE, but the average had lower MAE
+(1.377 versus 1.441 seconds) and was closer on 30 of the 47 laps. The
+value of the model depends on how its prediction errors are measured.
+
+**How far this result goes.** These results concern one driver's screened
+historical laps at Qatar. They do not show that ridge will perform better
+at the other MATH 420 circuits or in a future race. The 2025 race had
+already been explored, and its laps are not independent race replications.
+
+**What I learned.** I connected the MATH 300 proof and SVD ideas with
+STAT 435 validation using the MATH 420 archive. The proof explains why
+ridge has a unique solution. To check prediction accuracy, I compared
+each method's predictions with the recorded lap times using RMSE and
+MAE. Ridge had the lowest RMSE, while the mean baseline had the lowest MAE.
+
+# Reproducibility and assistance
+
+The accompanying project contains the JSON archive, executable R
+analysis and export scripts, fold assignments, predictions, numerical
+checks, package versions, and figures. R performs the analysis;
+RStudio is the editor used for the learning script. The earlier MATH 420
+Python/VS Code work supplies the archived data. The R scripts also run
+outside RStudio.
+
+The reused component is the historical data archive. The STAT 435
+contribution is the R comparison of the baseline, OLS, and ridge,
+with grouped validation, historical evaluation, and diagnostics.
+
+The analysis used R 4.6.1 (R Core Team, 2026) and \texttt{glmnet} 5.1.
+The selected penalty and archive fingerprint are recorded in
+\texttt{results/run\_metadata.csv}. Tables, figures, and numerical
+comparisons are calculated from the supplied R analysis. External
+references support data definitions, methods, and software.
+
+AI assistance was used for coding guidance, mathematical explanations,
+and drafting/editing support. The numerical results can be reproduced
+from the supplied files. The optional code guides contain longer
+walkthroughs of the same analysis.
+
+The displayed code is shortened from \texttt{analysis.R}, with a single
+validation round shown separately to explain the loop. The full script
+contains the surrounding data preparation, checks, and repeated fitting.
+The optional guides provide the complete loop, a source-line map, and
+additional details about the saved model objects.
+
+\newpage
+
+
+# References
+
+- **[C3]** STAT 435, Fall 2026. [Lab 3: Simulation and Multiple Regression](https://wsu.instructure.com/courses/1911666/files/152669031).
+- **[C5]** STAT 435, Fall 2026. [Lab 5: Advanced Diagnostics](https://wsu.instructure.com/courses/1911666/files/153161889).
+- **[C6]** STAT 435, Fall 2026. [Lab 6: Manual K-Fold Cross Validation](https://wsu.instructure.com/courses/1911666/files/153298884), and [Week 6 notes](https://wsu.instructure.com/courses/1911666/files/153298912).
+- **[C7]** STAT 435, Fall 2026. [Lab 7: High-Dimensional Regression, Lasso and Ridge](https://wsu.instructure.com/courses/1911666/files/153298899).
+- OpenF1. (n.d.). [API documentation](https://openf1.org/docs/), Laps, Stints, Weather, and Race control sections. Accessed December 11, 2026.
+- James, G., Witten, D., Hastie, T., and Tibshirani, R. (2021). [An Introduction to Statistical Learning: With Applications in R](https://doi.org/10.1007/978-1-0716-1418-1), 2nd ed., Chapter 6. Springer.
+- Hastie, T. (2020). [Ridge Regularization: An Essential Concept in Data Science](https://pmc.ncbi.nlm.nih.gov/articles/PMC9410599/). *Technometrics*, 62(4), 426-433. DOI: 10.1080/00401706.2020.1791959.
+- Roberts, D. R., et al. (2017). [Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure](https://doi.org/10.1111/ecog.02881). *Ecography*, 40(8), 913-929.
+- Hastie, T., Qian, J., and Tay, K. (2026). [An Introduction to glmnet](https://glmnet.stanford.edu/articles/glmnet.html); Hastie, T., and Tay, K. (2026). [The family Argument for glmnet](https://glmnet.stanford.edu/articles/glmnetFamily.html); Friedman, J., Hastie, T., and Tibshirani, R. (n.d.). [Cross-validation for glmnet](https://glmnet.stanford.edu/reference/cv.glmnet.html) and [Prediction from a cv.glmnet object](https://glmnet.stanford.edu/reference/predict.cv.glmnet.html). Documentation accessed December 11, 2026.
+- Nizam, H. (2026). Qatar Grand Prix historical source archive from the MATH 420 project. Unpublished course-project archive, supplied with this analysis.
+- R Core Team. (n.d.). R documentation: [lm](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/lm.html), [predict.lm](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/predict.lm.html), [residuals](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/residuals.html), [solve](https://stat.ethz.ch/R-manual/R-patched/library/base/html/solve.html), [svd](https://stat.ethz.ch/R-manual/R-patched/library/base/html/svd.html), [interaction](https://stat.ethz.ch/R-manual/R-patched/library/base/html/interaction.html), and [tapply](https://stat.ethz.ch/R-manual/R-patched/library/base/html/tapply.html). Accessed December 11, 2026.
+- Hyndman, R. J., and Athanasopoulos, G. (2021). [Forecasting: Principles and Practice](https://otexts.com/fpp3/toolbox.html#evaluating-point-forecast-accuracy), 3rd ed., Section 5.8. OTexts. Used here for accuracy measures.
+- R Core Team. (2026). [R: A Language and Environment for Statistical Computing](https://www.R-project.org/). R Foundation for Statistical Computing. DOI: 10.32614/R.manuals.
+- Ooms, J. (2014). [The jsonlite Package: A Practical and Consistent Mapping Between JSON Data and R Objects](https://arxiv.org/abs/1403.2805). arXiv:1403.2805.
+- Friedman, J., Hastie, T., and Tibshirani, R. (2010). [Regularization Paths for Generalized Linear Models via Coordinate Descent](https://doi.org/10.18637/jss.v033.i01). *Journal of Statistical Software*, 33(1), 1-22.
+- Tay, J. K., Narasimhan, B., and Hastie, T. (2023). [Elastic Net Regularization Paths for All Generalized Linear Models](https://doi.org/10.18637/jss.v106.i01). *Journal of Statistical Software*, 106(1), 1-31.
+
